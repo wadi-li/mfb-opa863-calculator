@@ -152,20 +152,21 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
       <button data-v="auto" class="on">G авто (по диапазону)</button>
       <button data-v="man">G вручную</button>
     </div>
-    <div class="f"><label>|G| = R2/R1<small>0,02 … 20</small></label><input id="gain" type="number" step="0.001" min="0.02" max="20" value="0.05"></div>
-    <input id="gainRange" type="range" min="0" max="1000" value="250" aria-label="Коэффициент усиления">
+    <div class="f"><label for="gain">Запрос |Kу| в ручном режиме<small>0,02 … 20 В/В</small></label><input id="gain" type="number" step="0.001" min="0.02" max="20" value="0.05"></div>
+    <input id="gainRange" type="range" min="0" max="1000" value="250" aria-label="Запрашиваемый модуль коэффициента усиления">
+    <div id="gainActual" class="note" aria-live="polite"></div>
   </div>
 
   <div class="card">
     <h2>Питание и смещение</h2>
     <div class="f"><label>Vcc, В</label><input id="vcc" type="number" step="0.1" value="3.3"></div>
-    <div class="f"><label>Запас выхода до шин, В<small>OPA863: 0,13–0,15 В при 2 кОм</small></label><input id="hr" type="number" step="0.01" value="0.15"></div>
+    <div class="f"><label>Запас выхода до шин, В<small>Зависит от нагрузки и температуры</small></label><input id="hr" type="number" step="0.01" value="0.15"></div>
     <div class="seg" id="biasSeg">
       <button data-v="auto" class="on">Vвых(0) задано</button>
       <button data-v="man">Vb вручную</button>
     </div>
     <div class="f" id="rowV0"><label>Vвых при Vвх = 0, В</label><input id="vout0" type="number" step="0.01" value="1.65"></div>
-    <div class="f" id="rowVb"><label>Vb на IN+, В<small>0 … Vcc</small></label><input id="vbman" type="number" step="0.001" value="0.0786"></div>
+    <div class="f" id="rowVb"><label>Vb для подбора делителя, В</label><input id="vbman" type="number" step="0.001" value="0.0786"></div>
     <input id="vbRange" type="range" min="0" max="3300" value="79" aria-label="Смещение Vb">
   </div>
 
@@ -197,7 +198,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
         <h2>Частотные характеристики</h2>
         <p id="graphError" class="msg bad" role="status" hidden></p>
       </div>
-      <div class="legend"><span><i style="background:var(--ch2)"></i>с OPA863 (E-номиналы)</span><span><i class="dash" style="border-color:var(--ch3)"></i>целевая (идеальная)</span><span><i style="background:var(--ch1)"></i>рабочая полоса / fc</span></div>
+      <div class="legend"><span><i style="background:var(--ch2)"></i>с OPA863 (E-номиналы)</span><span><i class="dash" style="border-color:var(--ch3)"></i>целевая при том же |Kу DC|</span><span><i style="background:var(--ch1)"></i>рабочая полоса / fc</span></div>
       <div class="chart-grid">
         <canvas id="cMag" aria-label="Амплитудно-частотная характеристика"></canvas>
         <canvas id="cGd" aria-label="Групповая задержка"></canvas>
@@ -215,13 +216,13 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
         <div class="f"><label for="so">Смещение, В</label><input id="so" type="number" step="0.1" value="0"></div>
         <div class="f"><label for="sp">Периодов</label><input id="sp" type="number" min="1" max="10" value="2"></div>
       </div>
-      <div class="legend"><span><i style="background:var(--ch1)"></i>CH1: вход Vвх (до фильтра)</span><span><i class="dash" style="border-color:var(--ch3)"></i>идеальный сдвиг уровня без фильтра</span><span><i style="background:var(--ch2)"></i>CH2: выход ОУ (после фильтра)</span><span><i class="dash" style="border-color:var(--bad)"></i>пределы выхода</span></div>
+      <div class="legend"><span><i style="background:var(--ch1)"></i>CH1: вход Vвх</span><span><i class="dash" style="border-color:var(--ch3)"></i>пересчёт по Kу DC</span><span><i style="background:var(--ch2)"></i>CH2: выход ОУ</span><span><i class="dash" style="border-color:var(--bad)"></i>пределы выхода</span></div>
       <div class="scopes">
         <div class="scope"><h3>Треугольник</h3><canvas id="sTri" aria-label="Осциллограмма треугольника"></canvas><div class="note" id="iTri"></div></div>
         <div class="scope"><h3>Меандр</h3><canvas id="sSq" aria-label="Осциллограмма меандра"></canvas><div class="note" id="iSq"></div></div>
         <div class="scope"><h3>Синусоида</h3><canvas id="sSin" aria-label="Осциллограмма синусоиды"></canvas><div class="note" id="iSin"></div></div>
       </div>
-      <p class="note">Установившийся периодический режим: сумма гармоник входного сигнала через реальную передаточную функцию каскада, затем ограничение по размаху выхода. Задержка фильтра видна как сдвиг выхода относительно пунктира.</p>
+      <p class="note">Установившийся режим. Каждая гармоника проходит через H(f). Затем применяется ограничение по выходному размаху. Задержка фильтра видна относительно пунктира.</p>
     </div>
   </section>
 
@@ -257,10 +258,10 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
     <div class="formula">H(s) = −(R2/R1) / (1 + s·C2·(R2 + R3 + R2·R3/R1) + s²·R2·R3·C1·C2)
 f0 = 1 / (2π·√(R2·R3·C1·C2))      Q = √(R2·R3·C1·C2) / (C2·(R2 + R3 + R2·R3/R1))
 Условие реализуемости: C1/C2 ≥ 4·Q²·(1 + R2/R1)
-DC: Vвых = (1 + G)·Vb − G·Vвх,  G = R2/R1  →  Vb = Vвых(0)/(1 + G)
+DC: G = R2/R1; Kу = −G·k; Vвых = k·[(1 + G)·Vb − G·Vвх], где k = A₀/(A₀ + 1 + G).
 Бессель 2-го порядка: f0 = 1,2736·f−3дБ, Q = 0,5773;  фазолинейный 0,05°: f0 = 1,2098·f−3дБ, Q = 0,5997
-Реальная модель: A(s) = A0/(1 + s·A0/(2π·GBW)), Cвх на IN−, узловой анализ без упрощений.</div>
-    <p class="note">Коэффициенты прототипов — по таблицам Analog Devices (AN-649, Basic Linear Design гл. 8). Параметры OPA863 — даташит TI SBOS973, таблица VS = 3 В.</p>
+Модель ОУ: A(s) = A₀/(1 + s·A₀/(2π·GBW)), Cвх на IN−. Vb считается постоянным. Токи смещения, выходная нагрузка и динамика насыщения в этой модели не учитываются.</div>
+    <p class="note">Номера C1 и C2 соответствуют схеме выше. Формулы MFB приведены в <a href="https://www.ti.com/lit/an/sloa049d/sloa049d.pdf">TI SLOA049D</a>, параметры ОУ — в <a href="https://www.ti.com/lit/ds/symlink/opa863.pdf">TI SBOS982</a>, таблица VS = 3 В.</p>
   </div>
   </section>
 </section>
@@ -291,10 +292,10 @@ const cdiv=(a,b)=>{const d=b.re*b.re+b.im*b.im;return C((a.re*b.re+a.im*b.im)/d,
 const cabs=a=>Math.hypot(a.re,a.im), carg=a=>Math.atan2(a.im,a.re), cs=(k,a)=>C(k*a.re,k*a.im);
 
 // ---------- модели ----------
-let P={}; // параметры
-function opA(s){const A0=Math.pow(10,P.aol/20),wt=2*Math.PI*P.gbw*1e6;return cdiv(C(A0),cadd(C(1),cs(A0/wt,s)));}
+const P={};
+function opA(s,gbw=P.gbw){const wt=2*Math.PI*gbw*1e6;return cdiv(C(P.A0),cadd(C(1),cs(P.A0/wt,s)));}
 // реальная передаточная функция Vo/Vin (AC, IN+ на AC-земле)
-function Hreal(f,c){const s=C(0,2*Math.PI*f);const a=opA(s);
+function Hreal(f,c,gbw=P.gbw){const s=C(0,2*Math.PI*f);const a=opA(s,gbw);
   const YA=cadd(C(1/c.R1+1/c.R2+1/c.R3),cs(c.C1,s));
   const sC2=cs(c.C2,s);const YN=cadd(C(1/c.R3),cs(c.C2+P.cpar,s));
   const t=cadd(cdiv(YN,a),sC2);
@@ -303,9 +304,6 @@ function Hreal(f,c){const s=C(0,2*Math.PI*f);const a=opA(s);
   // входной ток для Zвх
   const Vo=H;const Va=cs(-c.R3,cmul(Vo,t));const Iin=cs(1/c.R1,csub(C(1),Va));
   return {H,Zin:cdiv(C(1),Iin),a};}
-function Hideal(f,c){const w=2*Math.PI*f;const s=C(0,w);const G=c.R2/c.R1;
-  const b1=c.C2*(c.R2+c.R3+c.R2*c.R3/c.R1),b2=c.R2*c.R3*c.C1*c.C2;
-  return cdiv(C(-G),C(1-b2*w*w,b1*w));}
 function Htarget(f){const w=2*Math.PI*f,w0=2*Math.PI*P.f0t;return cdiv(C(1),C(1-(w/w0)**2,w/(w0*P.qt)));}
 // петлевое усиление T = a·β
 function loopT(f,c){const s=C(0,2*Math.PI*f);const a=opA(s);
@@ -315,10 +313,30 @@ function loopT(f,c){const s=C(0,2*Math.PI*f);const a=opA(s);
   const det=csub(cmul(a11,a22),cmul(a12,a21));
   const Vn=cdiv(csub(cmul(a11,b2),cmul(a21,b1)),det);
   return cmul(a,Vn);}
-function f3db(fn,c,ref){let lo=1e3,hi=1e9;const t=ref/Math.SQRT2;
-  if(cabs(fn(hi,c).H||fn(hi,c))>t)return NaN;
-  for(let i=0;i<60;i++){const m=Math.sqrt(lo*hi);const h=fn(m,c);const v=cabs(h.H||h);if(v>t)lo=m;else hi=m;}return Math.sqrt(lo*hi);}
-function peakDb(c,H0){let pk=0;for(let i=0;i<120;i++){const f=P.fc*0.02*Math.pow(150,i/119);const v=cabs(Hreal(f,c).H)/H0;if(v>pk)pk=v;}return 20*Math.log10(pk);}
+const db=amplitude=>20*Math.log10(amplitude);
+function f3db(c,ref,gbw=P.gbw){
+  let lo=0,hi=P.fc;
+  const threshold=ref*10**(-3/20);
+  for(let i=0;i<48&&cabs(Hreal(hi,c,gbw).H)>threshold;i++)hi*=2;
+  if(!(cabs(Hreal(hi,c,gbw).H)<=threshold))return NaN;
+  for(let i=0;i<50;i++){
+    const mid=(lo+hi)/2;
+    if(cabs(Hreal(mid,c,gbw).H)>threshold)lo=mid;else hi=mid;
+  }
+  return (lo+hi)/2;
+}
+function peakDb(c,H0){
+  let peak=1;
+  for(let i=0;i<120;i++){
+    const f=c.f3*0.001*Math.pow(2000,i/119);
+    peak=Math.max(peak,cabs(Hreal(f,c).H)/H0);
+  }
+  return db(peak);
+}
+function groupDelay(response,f){
+  const df=Math.max(1e-6,f*1e-4);
+  return -carg(cdiv(response(f+df),response(f-df)))/(4*Math.PI*df);
+}
 
 // ---------- состояние ----------
 const S={type:'bessel',gmode:'auto',bmode:'auto',sel:0,cands:[],chosen:null};
@@ -326,27 +344,50 @@ const PROTO={bessel:{k:1.2736,q:0.5773},lp005:{k:1.2098,q:0.5997}};
 
 function readP(){
   P.fc=val('fc')*1e6;P.fsf=val('fsf');P.qt=val('qt');P.f0t=P.fc*P.fsf;P.fwork=val('fwork')*1e3;
-  P.vinmin=val('vinmin');P.vinmax=val('vinmax');P.R1=nearestE(E24,Math.max(10,val('r1')));
+  P.vinmin=val('vinmin');P.vinmax=val('vinmax');P.r1Input=val('r1');
   P.vcc=val('vcc');P.hr=val('hr');P.vol=P.hr;P.voh=P.vcc-P.hr;
   P.cmin=val('cmin')*1e-12;P.cmax=val('cmax')*1e-12;P.r3min=val('r3min');P.r3max=val('r3max');
-  P.gbw=val('gbw');P.aol=val('aol');P.cpar=val('cpar')*1e-12;P.sr=val('sr');
+  P.gbw=val('gbw');P.A0=Math.pow(10,val('aol')/20);P.cpar=val('cpar')*1e-12;P.sr=val('sr');
   P.tolr=val('tolr')/100;P.tolc=val('tolc')/100;
+  if(!Object.values(P).every(Number.isFinite))return 'Заполните числовые параметры расчёта.';
+  if(P.fc<=0||P.fsf<=0||P.qt<=0||P.fwork<0)return 'Задайте положительные частоту среза, FSF и Q. Рабочая частота может быть нулевой.';
+  if(P.vinmin>=P.vinmax||P.r1Input<10)return 'Vвх мин должно быть меньше Vвх макс, R1 — от 10 Ом.';
+  if(P.vcc<2.7||P.vcc>12.6||P.hr<0||P.vol>=P.voh)return 'Задайте питание 2,7…12,6 В и запас от 0 до половины питания.';
+  if(P.cmin<=0||P.r3min<=0||P.cmax<P.cmin||P.r3max<P.r3min)return 'Проверьте пределы подбора для C и R3.';
+  if(P.gbw<=0||P.A0<1||P.sr<=0||P.cpar<0||P.tolr<0||P.tolr>=1||P.tolc<0||P.tolc>=1)return 'Проверьте параметры модели ОУ и допуски (от 0 до 100 %, не включая 100 %).';
+  const bias=S.bmode==='auto'?val('vout0'):val('vbman');
+  if(!Number.isFinite(bias)||bias<0||(S.bmode==='man'&&bias>P.vcc))return 'Проверьте заданное смещение. Для Vb допустим диапазон от 0 до напряжения питания.';
+  const requested=val('gain');
+  if(S.gmode==='man'&&!(requested>=0.02&&requested<=20))return 'Задайте |Kу| в диапазоне 0,02…20 В/В.';
+  P.R1=nearestE(E24,P.r1Input);
+  $('vbRange').max=Math.round(P.vcc*1000);
+  return '';
+}
+function dcGains(R2,R1){
+  const G=R2/R1;
+  const k=P.A0/(P.A0+1+G);
+  return {G,kin:-G*k,kbias:(1+G)*k};
+}
+function fitsOutput(kin,vout0){
+  return vout0+kin*P.vinmax>=P.vol-1e-9&&vout0+kin*P.vinmin<=P.voh+1e-9;
 }
 function chooseR2(){
-  if(S.gmode==='auto'){
-    const v0=S.bmode==='auto'?val('vout0'):null;
-    // инвертирующий каскад: Vвх max → выход вниз, Vвх min → вверх
-    const vmid=v0!==null?v0:(P.vol+P.voh)/2;
-    let g=Infinity;
-    if(P.vinmax>0)g=Math.min(g,(vmid-P.vol)/P.vinmax);
-    if(P.vinmin<0)g=Math.min(g,(P.voh-vmid)/(-P.vinmin));
-    if(!isFinite(g)||g<=0)g=0.02;
-    g=Math.min(20,Math.max(0.02,g));
-    // ближайший E24 не больше требуемого
-    const opts=series(E24,P.R1*0.02*0.999,P.R1*20*1.001);let r2=opts[0];for(const v of opts){if(v<=g*P.R1*1.0001)r2=v;}
-    $('gain').value=(r2/P.R1).toFixed(4);syncGainRange();
-    return r2;}
-  const g=Math.min(20,Math.max(0.02,val('gain')));return nearestE(E24,g*P.R1);
+  const opts=series(E24,P.R1*0.02,P.R1*20).filter(r2=>r2/P.R1>=0.02&&r2/P.R1<=20);
+  if(!opts.length)return null;
+  if(S.gmode==='man'){
+    const target=val('gain');
+    const error=r2=>Math.abs(-dcGains(r2,P.R1).kin-target);
+    return opts.reduce((best,r2)=>error(r2)<error(best)?r2:best);
+  }
+  const fixedDivider=S.bmode==='man'?biasDivider(val('vbman')):null;
+  const targetV0=fixedDivider?0:val('vout0');
+  for(const r2 of opts.reverse()){
+    const gains=dcGains(r2,P.R1);
+    if(!fixedDivider&&(targetV0>gains.kbias*P.vcc||!fitsOutput(gains.kin,targetV0)))continue;
+    const bias=biasInfo(gains,fixedDivider);
+    if(fitsOutput(bias.kin,bias.vout0))return r2;
+  }
+  return null;
 }
 function searchR2(R2,nTop=80,keep=12){
   const w0=2*Math.PI*P.f0t;
@@ -360,20 +401,17 @@ function searchR2(R2,nTop=80,keep=12){
   list.sort((a,b)=>a.e0-b.e0);
   const top=list.slice(0,nTop);
   for(const c of top){
-    const H0=cabs(Hreal(1,c).H);c.H0=H0;let err=0,n=0;
+    const H0=Math.abs(dcGains(R2,P.R1).kin);c.H0=H0;let err=0,n=0;
     for(let i=0;i<40;i++){const f=P.fc*0.05*Math.pow(40,i/39);const h=cs(-1/H0,Hreal(f,c).H);const t=Htarget(f);const d=csub(h,t);err+=d.re*d.re+d.im*d.im;n++;}
     c.err=Math.sqrt(err/n);
     if(c.C2<5*P.cpar)c.err+=0.02*(5*P.cpar/c.C2);
     if(c.R3>50e3)c.err+=0.005*(c.R3/50e3);
-    c.f3=f3db(Hreal,c,H0);c.pk=peakDb(c,H0);c.err+=0.6*Math.abs((c.f3||0)/P.fc-1);}
+    c.f3=f3db(c,H0);
+    c.pk=Number.isFinite(c.f3)?peakDb(c,H0):NaN;
+    c.err+=Number.isFinite(c.f3)?0.6*Math.abs(c.f3/P.fc-1):Infinity;}
   top.sort((a,b)=>a.err-b.err);
-  return top.slice(0,keep);}
-function search(){const R2=chooseR2();S.cands=searchR2(R2);S.sel=0;S.maxG=null;}
-function goodCand(c){return c&&Math.abs(c.f3/P.fc-1)<0.05&&Math.abs(c.q/P.qt-1)<0.1&&c.err<0.06;}
-function findMaxG(){ // наибольший G (E24 R2), при котором есть годное решение
-  const opts=series(E24,P.R1*0.02*0.999,P.R1*20*1.001);let best=null;
-  for(const R2 of opts){const c=searchR2(R2,25,1)[0];if(goodCand(c))best={G:R2/P.R1,c};}
-  return best;}
+  return top.filter(c=>Number.isFinite(c.err)).slice(0,keep);}
+function goodCand(c){return Math.abs(c.f3/P.fc-1)<0.05&&c.err<0.06;}
 function biasDivider(vb){
   if(vb<=0.0005)return {type:'gnd',vb:0};
   if(vb>=P.vcc-0.0005)return {type:'vcc',vb:P.vcc};
@@ -384,80 +422,94 @@ function biasDivider(vb){
 
 // ---------- расчёт ----------
 function computeAll(resel=true){
-  readP();
-  if(resel){const r=search();}
+  const error=readP();
+  if(error||resel||!S.cands.length){
+    const R2=error?null:chooseR2();
+    S.sel=0;
+    S.cands=R2?searchR2(R2):[];
+    S.error=error||(R2
+      ? 'В заданных пределах C и R3 не найдено вариантов подбора.'
+      : 'В диапазоне |Kу| 0,02…20 В/В нет подходящего R2 ряда E24. Проверьте R1, входной размах и смещение.');
+  }
   const c=S.cands[S.sel];S.chosen=c;
   renderMsgsAndKpis(c);renderTable();renderSchem(c);renderGraphs();
 }
-function biasInfo(c){
-  const G=c.R2/c.R1;let vb;
-  if(S.bmode==='auto'){vb=val('vout0')/(1+G);}else{vb=Math.min(P.vcc,Math.max(0,val('vbman')));}
-  const div=biasDivider(vb);
-  return {G,vbTarget:vb,div,vbAct:div.vb,vout0:(1+G)*div.vb};}
+function biasInfo(gains,fixedDivider=null){
+  const vbTarget=S.bmode==='auto'?val('vout0')/gains.kbias:val('vbman');
+  const div=fixedDivider||biasDivider(vbTarget);
+  return {...gains,vbTarget,div,vbAct:div.vb,vout0:gains.kbias*div.vb};
+}
 
 function renderMsgsAndKpis(c){
   const m=[];const box=$('msgs');
   const graphError=$('graphError');
   graphError.hidden=Boolean(c);
+  $('csvBtn').disabled=!c;
   if(!c){
-    const message='Нет решений в заданных пределах C и R3. Расширьте Cmin…Cmax или R3.';
-    graphError.textContent=message;
-    box.innerHTML='<div class="msg bad">'+message+'</div>';
-    $('kpis').innerHTML='';
+    graphError.textContent=S.error;
+    box.innerHTML='<div class="msg bad">'+S.error+'</div>';
+    for(const id of ['gainActual','kpis','bom','dc'])$(id).textContent='';
     return;
   }
-  const B=biasInfo(c);S.B=B;const G=B.G;
-  if(S.bmode==='auto'){$('vbman').value=B.vbTarget.toFixed(4);$('vbRange').value=Math.round(B.vbTarget*1000);}
-  const H0=c.H0;const hw=Hreal(P.fwork,c);const gw=20*Math.log10(cabs(hw.H)/H0);
-  const ph=(carg(cs(-1,hw.H))*180/Math.PI);
-  const gd=(f)=>{const d=f*1e-4;const p1=carg(cs(-1,Hreal(f-d,c).H)),p2=carg(cs(-1,Hreal(f+d,c).H));return -(p2-p1)/(2*Math.PI*2*d);};
-  const gd0=gd(100),gdw=gd(P.fwork);
+  const B=biasInfo(dcGains(c.R2,c.R1));S.B=B;
+  const {G,kin}=B;
+  if(S.bmode==='auto'){$('vbman').value=B.vbAct.toFixed(6);$('vbRange').value=Math.round(B.vbAct*1000);}
+  $('gainActual').textContent=`Kу DC = ${num(kin,5)} В/В (${fx(db(-kin),2)} дБ), R2 = ${fmtR(c.R2)}`;
+  const hw=Hreal(P.fwork,c);
+  const workGain=cabs(hw.H),gw=db(workGain/c.H0),ph=carg(hw.H)*180/Math.PI;
+  const response=f=>Hreal(f,c).H;
+  const gd0=groupDelay(response,0),gdw=groupDelay(response,P.fwork);
   const Tfc=cabs(loopT(P.fc,c)),Tw=cabs(loopT(P.fwork,c));
-  const voutAtMin=B.vout0-G*P.vinmin,voutAtMax=B.vout0-G*P.vinmax;
-  const vlo=Math.min(voutAtMin,voutAtMax),vhi=Math.max(voutAtMin,voutAtMax);
+  const voutAtMin=B.vout0+kin*P.vinmin,voutAtMax=B.vout0+kin*P.vinmax;
+  const vlo=voutAtMax,vhi=voutAtMin;
   const ratio=c.C1/c.C2,need=4*P.qt*P.qt*(1+G);
   const zin_w=cabs(hw.Zin),zin_fc=cabs(Hreal(P.fc,c).Zin);
-  const vinScale=(B.vout0-P.vcc/2)/G; // какое Vвх даёт Vcc/2
+  const vinScale=(P.vcc/2-B.vout0)/kin;
   // перегрузка: выход в насыщении → узел A
-  const ovr=[P.vinmin*1.0,P.vinmax*1.0].map(v=>{const vo=Math.min(P.voh,Math.max(P.vol,B.vout0-G*v));return (v/c.R1+vo/c.R2)/(1/c.R1+1/c.R2);});
+  const endpoints=[P.vinmin,P.vinmax].map(vin=>{
+    const vo=Math.min(P.voh,Math.max(P.vol,B.vout0+kin*vin));
+    const va=(vin/c.R1+vo/c.R2)/(1/c.R1+1/c.R2);
+    return {va,vr1:vin-va,vr2:vo-va};
+  });
+  const ovr=endpoints.map(({va})=>va);
   // MC
   const mc=monteCarlo(c);S.mc=mc;
   // сообщения
-  if(!goodCand(c)){if(!S.maxG)S.maxG=findMaxG()||{G:NaN};
-    m.push(['bad',`При G = ${num(G,4)} и Rвх = ${fmtR(c.R1)} каскад MFB с C ≥ ${fmtC(P.cmin)} и R3 ≥ ${fmtR(P.r3min)} не даёт нужной характеристики: лучший Q = ${num(c.q,3)} (нужно ${num(P.qt,4)}). Нужны C2 в единицы пФ и R3 в единицы Ом, плюс не хватает GBW. ${isFinite(S.maxG.G)?`Максимальный реализуемый G при этих ограничениях ≈ ${num(S.maxG.G,3)} (R2 = ${fmtR(S.maxG.G*c.R1)}).`:''} Большое усиление вынесите в отдельный неинвертирующий каскад до или после фильтра.`]);}
+  if(!goodCand(c))m.push(['warn',`Выбранный вариант отличается от целевого фильтра. Расчётный Q по номиналам — ${num(c.q,4)} при заданном ${num(P.qt,4)}. Сравните АЧХ и ФЧХ с целевыми кривыми.`]);
   if(Math.abs(c.f3/P.fc-1)<0.03)m.push(['ok',`Реальная частота среза ${fmtF(c.f3)} — отклонение ${fx((c.f3/P.fc-1)*100,1)} % от заданной.`]);
   else m.push(['warn',`Реальная частота среза ${fmtF(c.f3)} отличается от заданной на ${fx((c.f3/P.fc-1)*100,1)} %. Причина — дискретность E6/E24, ограничения номиналов или нехватка GBW.`]);
   if(vlo<P.vol-1e-6||vhi>P.voh+1e-6)m.push(['bad',`Выход выходит за допустимый размах: ${fx(vlo,3)}…${fx(vhi,3)} В при пределах ${fx(P.vol,2)}…${fx(P.voh,2)} В. Уменьшите G или сдвиньте Vb.`]);
   else m.push(['ok',`Диапазон Vвх ${fx(P.vinmin,1)}…${fx(P.vinmax,1)} В → Vвых ${fx(vhi,3)}…${fx(vlo,3)} В (в пределах ${fx(P.vol,2)}…${fx(P.voh,2)} В).`]);
-  if(B.vbAct<-0.2||B.vbAct>P.vcc+0.2)m.push(['bad','Vb вне синфазного диапазона OPA863 (−0,2 … Vcc+0,2 В).']);
-  if(Tfc<10)m.push(['warn',`Петлевое усиление на fc всего ${num(Tfc,2)} — характеристика заметно зависит от GBW. При G = ${num(G,3)} шумовое усиление каскада велико; подбор уже учитывает GBW, но разброс ОУ даст ±дрейф fc.`]);
+  if(B.vbTarget>P.vcc)m.push(['warn',`Заданный Vвых(0) требует Vb = ${fx(B.vbTarget,3)} В, выше питания. В модели Vb ограничено напряжением питания.`]);
+  if(Tfc<10)m.push(['warn',`Петлевое усиление на fc составляет ${num(Tfc,2)}. Разброс GBW влияет на частотную характеристику.`]);
   if(ratio<need)m.push(['bad',`C1/C2 = ${num(ratio,3)} ниже предела реализуемости 4Q²(1+G) = ${num(need,3)}.`]);else if(ratio<need*1.1)m.push(['warn',`C1/C2 = ${num(ratio,3)} близко к пределу реализуемости ${num(need,3)} — высокая чувствительность Q к допускам.`]);
   const ovrBad=ovr.some(v=>v>P.vcc+0.3||v<-0.3);
-  if(ovrBad)m.push(['warn',`При перегрузке по входу (выход в насыщении) узел R1/R2/R3 уходит до ${fx(Math.min(...ovr),2)}…${fx(Math.max(...ovr),2)} В; через R3 = ${fmtR(c.R3)} ток идёт в защитные диоды IN−. Ограничьте ток (≤ 10 мА) или добавьте ограничительные диоды на узле.`]);
-  const p1=Math.max(...[P.vinmin,P.vinmax].map(v=>(v-B.vbAct)**2/c.R1));
-  m.push([p1>0.06?'warn':'ok',`Мощность на R1 до ${num(p1*1000,3)} мВт — ${p1>0.06?'типоразмер не менее 0805 (лучше 1206)':'достаточно 0603'}; напряжение на R1 до ${fx(Math.max(Math.abs(P.vinmin-B.vbAct),Math.abs(P.vinmax-B.vbAct)),1)} В.`]);
-  const srNeed=2*Math.PI*P.fwork*(Math.min(vhi,P.voh)-Math.max(vlo,P.vol))/2/1e6;
-  m.push([srNeed<P.sr/3?'ok':'warn',`Требуемая скорость нарастания для синуса ${fmtF(P.fwork)} полного размаха: ${num(srNeed,3)} В/мкс (OPA863: ${P.sr} В/мкс).`]);
+  if(ovrBad)m.push(['warn',`При насыщении расчётный диапазон узла R1/R2/R3 без учёта защитных диодов — ${fx(Math.min(...ovr),2)}…${fx(Math.max(...ovr),2)} В. Возможен ток через входную защиту ОУ.`]);
+  const vr1=Math.max(...endpoints.map(({vr1})=>Math.abs(vr1)));
+  const p1=vr1**2/c.R1;
+  m.push(['ok',`Расчёт для R1: до ${num(p1*1000,3)} мВт и ${fx(vr1,1)} В.`]);
+  const srNeed=Math.PI*P.fwork*(P.vinmax-P.vinmin)*workGain/1e6;
+  m.push([srNeed<=P.sr?'ok':'warn',`Для синуса ${fmtF(P.fwork)} с заданным входным размахом требуется SR ${num(srNeed,3)} В/мкс (модель ОУ: ${P.sr} В/мкс).`]);
   box.innerHTML=m.map(([k,t])=>`<div class="msg ${k}">${t}</div>`).join('');
   const k=[
     ['f−3дБ реальная',fmtF(c.f3),`цель ${fmtF(P.fc)}`],
     ['f0 / Q (номиналы)',`${fmtF(c.f0)}`,`Q = ${num(c.q,4)} (цель ${num(P.qt,4)})`],
-    ['Усиление G',num(G,4),`${fx(20*Math.log10(G),2)} дБ, R2/R1`],
-    ['Затухание на '+fmtF(P.fwork),fx(gw,3)+' дБ',`фаза ${fx(ph,2)}°`],
+    ['Kу на постоянном токе',num(kin,5)+' В/В',`${fx(db(-kin),2)} дБ · R2/R1 = ${num(G,5)}`],
+    ['|Kу| на '+fmtF(P.fwork),num(workGain,5)+' В/В',`${fx(db(workGain),2)} дБ · к DC ${fx(gw,3)} дБ · фаза ${fx(ph,2)}°`],
     ['Групповая задержка',num(gd0*1e9,4)+' нс',`на ${fmtF(P.fwork)}: ${num(gdw*1e9,4)} нс (Δ ${fx((gdw-gd0)*1e9,2)} нс)`],
     ['Подъём АЧХ',fx(c.pk,3)+' дБ','максимум над DC'],
     ['Vb на IN+',fx(B.vbAct,4)+' В',`задано ${fx(B.vbTarget,4)} В`],
     ['Vвых при Vвх = 0',fx(B.vout0,4)+' В',`Vcc/2 соответствует Vвх = ${fx(vinScale,3)} В`],
-    ['|Zвх|',fmtR(c.R1),`на ${fmtF(P.fwork)}: ${fmtR(zin_w)}; на fc: ${fmtR(zin_fc)}`],
+    ['|Zвх| на DC',fmtR(cabs(Hreal(0,c).Zin)),`на ${fmtF(P.fwork)}: ${fmtR(zin_w)}; на fc: ${fmtR(zin_fc)}`],
     ['Петлевое усиление',`${num(Tw,3)} на ${fmtF(P.fwork)}`,`на fc: ${num(Tfc,3)}`],
     ['Монте-Карло f−3дБ',`${num(mc.f3min/1e6,4)}…${num(mc.f3max/1e6,4)} МГц`,`R ±${P.tolr*100} %, C ±${P.tolc*100} %, GBW −30…+30 %`],
-    ['Монте-Карло на '+fmtF(P.fwork),`${fx(mc.gwmin,3)}…${fx(mc.gwmax,3)} дБ`,`Vos·(1+G) ≤ ±${num(1.3*(1+G),3)} мВ`],
+    ['Монте-Карло |Kу| на '+fmtF(P.fwork),`${fx(mc.gwmin,3)}…${fx(mc.gwmax,3)} дБ`,'Абсолютный коэффициент передачи'],
   ];
   $('kpis').innerHTML=k.map(([l,v,d])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('');
   // BOM
   const bom=[
-    ['R1',fmtR(c.R1),'E24, 1 %',`Rвх; ${p1>0.06?'0805/1206':'0603'}, ${num(p1*1000,3)} мВт`],
-    ['R2',fmtR(c.R2),'E24, 1 %',`обратная связь, G = ${num(G,4)}`],
+    ['R1',fmtR(c.R1),'E24, 1 %',`входной резистор, до ${num(p1*1000,3)} мВт`],
+    ['R2',fmtR(c.R2),'E24, 1 %',`обратная связь, Kу DC ≈ ${num(kin,5)} В/В`],
     ['R3',fmtR(c.R3),'E24, 1 %','к IN−'],
     ['C1',fmtC(c.C1),'E6, C0G','узел R1/R2/R3 → GND'],
     ['C2',fmtC(c.C2),'E6, C0G','IN− → OUT, минимальная длина'],
@@ -466,28 +518,29 @@ function renderMsgsAndKpis(c){
     bom.push(['C3','10 мкФ','E6, X7R',`развязка Vb, fср = ${fmtF(1/(2*Math.PI*B.div.rth*10e-6))}`]);}
   else bom.push(['IN+',B.div.type==='gnd'?'на GND':'на Vcc','—','делитель не нужен']);
   bom.push(['C4','100 нФ','E6, X7R','развязка V+ у вывода 5']);
-  bom.push(['DA1','OPA863IDBVR','—','SOT-23-5, TI']);
+  bom.push(['DA1','OPA863DBVR','—','SOT-23-5, TI']);
   S.bom=bom;
   $('bom').innerHTML=bom.map(r=>`<tr>${r.map((x,i)=>`<td${i==1?' class="mono"':''}>${x}</td>`).join('')}</tr>`).join('');
   $('dc').innerHTML=[
     ['Vb (делитель)',fx(B.vbAct,4)+' В'+(B.div.type==='div'?`, Rэкв = ${fmtR(B.div.rth)}`:'')],
-    ['Погрешность Vвых(0) от ряда E24',fx((B.vout0-(S.bmode==='auto'?val('vout0'):B.vout0))*1000,2)+' мВ'],
+    [S.bmode==='auto'?'Отклонение Vвых(0) после подбора E24':'Отклонение Vb после подбора E24',fx((S.bmode==='auto'?B.vout0-val('vout0'):B.vbAct-B.vbTarget)*1000,2)+' мВ'],
     ['Vвых при Vвх мин / макс',`${fx(voutAtMin,3)} / ${fx(voutAtMax,3)} В`],
-    ['Ток R1 макс',num(Math.max(Math.abs(P.vinmin-B.vbAct),Math.abs(P.vinmax-B.vbAct))/c.R1*1000,3)+' мА'],
-    ['Ток выхода ОУ в R2 макс',num(Math.max(Math.abs(voutAtMin-B.vbAct),Math.abs(voutAtMax-B.vbAct))/c.R2*1000,3)+' мА'],
-    ['Смещение от Vos (±1,3 мВ макс)','±'+num(1.3*(1+G),3)+' мВ на выходе'],
+    ['Ток R1 макс',num(vr1/c.R1*1000,3)+' мА'],
+    ['Ток выхода ОУ в R2 макс',num(Math.max(...endpoints.map(({vr2})=>Math.abs(vr2)))/c.R2*1000,3)+' мА'],
+    ['Вклад Vos (±1,3 мВ при 25 °C)','±'+num(1.3*B.kbias,3)+' мВ на выходе'],
   ].map(r=>`<tr><td>${r[0]}</td><td class="mono">${r[1]}</td></tr>`).join('');
 }
 function monteCarlo(c){
-  const N=250;let f3min=1e12,f3max=0,gwmin=1e9,gwmax=-1e9;const save={gbw:P.gbw};
-  let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
+  const N=250;let f3min=Infinity,f3max=-Infinity,gwmin=Infinity,gwmax=-Infinity;
+  let seed=12345;const rnd=()=>{seed=(Math.imul(seed,1103515245)+12345)&0x7fffffff;return seed/0x80000000;};
   const u=t=>1+(2*rnd()-1)*t;
   for(let i=0;i<N;i++){
     const k={R1:c.R1*u(P.tolr),R2:c.R2*u(P.tolr),R3:c.R3*u(P.tolr),C1:c.C1*u(P.tolc),C2:c.C2*u(P.tolc)};
-    P.gbw=save.gbw*u(0.3);
-    const H0=cabs(Hreal(1,k).H);const f=f3db(Hreal,k,H0);const g=20*Math.log10(cabs(Hreal(P.fwork,k).H)/H0);
+    const gbw=P.gbw*u(0.3);
+    const H0=Math.abs(dcGains(k.R2,k.R1).kin);
+    const f=f3db(k,H0,gbw),g=db(cabs(Hreal(P.fwork,k,gbw).H));
     if(f<f3min)f3min=f;if(f>f3max)f3max=f;if(g<gwmin)gwmin=g;if(g>gwmax)gwmax=g;}
-  P.gbw=save.gbw;return {f3min,f3max,gwmin,gwmax};}
+  return {f3min,f3max,gwmin,gwmax};}
 
 function renderTable(){
   $('cands').innerHTML=S.cands.map((c,i)=>`<tr data-i="${i}" class="${i===S.sel?'sel':''}"><td>${i+1}</td><td class="mono">${fmtR(c.R2)}</td><td class="mono">${fmtR(c.R3)}</td><td class="mono">${fmtC(c.C1)}</td><td class="mono">${fmtC(c.C2)}</td><td>${fmtF(c.f0)}</td><td>${num(c.q,4)}</td><td>${fmtF(c.f3)}</td><td>${fx(c.pk,3)} дБ</td><td>${num(c.err*100,3)} %</td></tr>`).join('');
@@ -535,7 +588,7 @@ function renderSchem(c){
     s+=L(330,260,270,260)+L(270,260,270,290)+cap(270,290,true,'C3','10 мкФ',-58)+L(270,296,270,320)+gnd(270,320);
   } else if(B.div.type==='gnd'){s+=gnd(330,260)+`<text x="338" y="254" class="t">Vb = 0</text>`;}
   else {s+=`<text x="338" y="266" class="v">к +${fx(P.vcc,1)} В (Vb = Vcc)</text>`;}
-  s+=`<text x="20" y="360" class="v">G = −${num(c.R2/c.R1,4)}, f−3дБ ≈ ${fmtF(c.f3)}, Q = ${num(c.q,4)}; Vвых = ${fx(1+c.R2/c.R1,4)}·Vb − ${num(c.R2/c.R1,4)}·Vвх</text>`;
+  s+=`<text x="20" y="360" class="v">Kу DC = ${fx(B.kin,5)} В/В, f−3дБ ≈ ${fmtF(c.f3)}, Q = ${num(c.q,4)}. Vвых DC = ${fx(B.kbias,5)}·Vb − ${fx(-B.kin,5)}·Vвх</text>`;
   s+='</svg>';$('schem').innerHTML=s;
 }
 
@@ -578,42 +631,56 @@ function plotLog(cv,o){
   g.restore();g.setLineDash([]);g.strokeStyle=css('--border');g.strokeRect(m.l,m.t,pw,ph);
 }
 function renderPlots(c){
-  if(!c)return;const N=300,fmin=1e3,fmax=1e8;const fs=[];for(let i=0;i<N;i++)fs.push(fmin*Math.pow(fmax/fmin,i/(N-1)));
+  if(!c)return;
+  const low=Math.min(P.fc,c.f3,P.fwork||Infinity);
+  const high=Math.max(P.fc,c.f3,P.fwork);
+  const fmin=10**Math.floor(Math.log10(low/100)),fmax=10**Math.ceil(Math.log10(high*20));
+  const N=300;const fs=[];for(let i=0;i<N;i++)fs.push(fmin*Math.pow(fmax/fmin,i/(N-1)));
   const H0=c.H0;const mag=[],magT=[],ph=[],phT=[],gd=[],gdT=[],lp=[];
+  const response=f=>Hreal(f,c).H;
   let prev=null,prevT=null,off=0,offT=0;
-  for(const f of fs){const h=cs(-1/H0,Hreal(f,c).H),t=Htarget(f);mag.push([f,20*Math.log10(cabs(h))]);magT.push([f,20*Math.log10(cabs(t))]);
+  for(const f of fs){
+    const h=cs(-1,response(f)),t=Htarget(f);
+    mag.push([f,db(cabs(h))]);magT.push([f,db(cabs(t)*H0)]);
     let p=carg(h);if(prev!==null){while(p+off-prev>Math.PI)off-=2*Math.PI;while(p+off-prev<-Math.PI)off+=2*Math.PI;}p+=off;prev=p;ph.push([f,p*180/Math.PI]);
     let q=carg(t);if(prevT!==null){while(q+offT-prevT>Math.PI)offT-=2*Math.PI;while(q+offT-prevT<-Math.PI)offT+=2*Math.PI;}q+=offT;prevT=q;phT.push([f,q*180/Math.PI]);
-    lp.push([f,20*Math.log10(cabs(loopT(f,c)))]);}
-  for(let i=1;i<N-1;i++){const dw=2*Math.PI*(fs[i+1]-fs[i-1]);gd.push([fs[i],-(ph[i+1][1]-ph[i-1][1])*Math.PI/180/dw*1e9]);gdT.push([fs[i],-(phT[i+1][1]-phT[i-1][1])*Math.PI/180/dw*1e9]);}
-  const col=css('--ch2'),colT=css('--ch3');const marks=[P.fwork,P.fc];
-  plotLog($('cMag'),{title:'АЧХ, нормированная к DC',unit:'дБ',fmin,fmax,ymin:-60,ymax:6,ystep:6,marks,series:[{pts:magT,color:colT,dash:[5,4],w:1.4},{pts:mag,color:col}]});
-  const gmax=Math.max(...gd.filter(p=>p[0]<P.fc*4).map(p=>p[1]),...gdT.map(p=>p[1]))*1.25;
-  plotLog($('cGd'),{title:'Групповая задержка',unit:'нс',fmin,fmax:P.fc*20,ymin:0,ymax:Math.ceil(gmax/20)*20,ystep:Math.ceil(gmax/20)*20/5,marks,series:[{pts:gdT.filter(p=>p[0]<P.fc*20),color:colT,dash:[5,4],w:1.4},{pts:gd.filter(p=>p[0]<P.fc*20),color:col}]});
+    lp.push([f,db(cabs(loopT(f,c)))]);
+    gd.push([f,groupDelay(response,f)*1e9]);gdT.push([f,groupDelay(Htarget,f)*1e9]);
+  }
+  const col=css('--ch2'),colT=css('--ch3');const marks=[P.fwork,P.fc].filter(f=>f>0);
+  const dcDb=db(H0);
+  const magMin=6*Math.floor(dcDb/6)-60;
+  const magMax=6*Math.ceil((Math.max(dcDb,...mag.map(p=>p[1]),...magT.map(p=>p[1]))+2)/6);
+  plotLog($('cMag'),{title:'АЧХ |Vвых/Vвх|',unit:'дБ',fmin,fmax,ymin:magMin,ymax:magMax,ystep:6,marks,series:[{pts:magT,color:colT,dash:[5,4],w:1.4},{pts:mag,color:col}]});
+  const delayMax=Math.max(1,...gd.map(p=>p[1]),...gdT.map(p=>p[1]));
+  const delayStep=10**Math.floor(Math.log10(delayMax/4));
+  const delayMin=Math.floor(Math.min(0,...gd.map(p=>p[1]))/delayStep)*delayStep;
+  const delayTop=Math.ceil(delayMax*1.1/delayStep)*delayStep;
+  plotLog($('cGd'),{title:'Групповая задержка',unit:'нс',fmin,fmax,ymin:delayMin,ymax:delayTop,ystep:(delayTop-delayMin)/5,marks,series:[{pts:gdT,color:colT,dash:[5,4],w:1.4},{pts:gd,color:col}]});
   plotLog($('cPh'),{title:'ФЧХ (без учёта инверсии)',unit:'град',fmin,fmax,ymin:-270,ymax:0,ystep:45,marks,series:[{pts:phT,color:colT,dash:[5,4],w:1.4},{pts:ph,color:col}]});
   plotLog($('cLoop'),{title:'Петлевое усиление |T| = |A·β|',unit:'дБ',fmin,fmax,ymin:-20,ymax:140,ystep:20,marks,series:[{pts:lp,color:css('--ch4')}]});
 }
 
 // ---------- осциллограммы ----------
 function synth(kind,c,f,A,Voff,per,Np){
-  const B=S.B;const G=c.R2/c.R1;const T=per/f;const ts=[];for(let i=0;i<Np;i++)ts.push(i/(Np-1)*T);
+  const {kin,vout0}=S.B;
+  const T=per/f;const ts=[];for(let i=0;i<Np;i++)ts.push(i/(Np-1)*T);
   const vin=ts.map(t=>{const ph=((t*f)%1+1)%1;if(kind==='sin')return Voff+A*Math.sin(2*Math.PI*ph);
     if(kind==='sq')return Voff+(ph<0.5?A:-A);
     // треугольник синфазный с синусом: 0→A при ph=0.25
     let v=ph<0.25?4*ph:ph<0.75?2-4*ph:4*ph-4;return Voff+A*v;});
   // гармоники
-  const Hdc=Hreal(1,c).H.re; // ≈ −G
   const harm=[];
   if(kind==='sin')harm.push([1,A]);
   else{const nmax=Math.min(6000,Math.max(50,Math.floor(30*P.fc/f)));
     for(let n=1;n<=nmax;n+=2){if(kind==='sq')harm.push([n,4*A/(Math.PI*n)]);else harm.push([n,8*A/(Math.PI*Math.PI*n*n)*((((n-1)/2)%2)?-1:1)]);}}
   const Hs=harm.map(([n,b])=>{const h=Hreal(n*f,c).H;return [n,b,h];});
-  const dcOut=(1+G)*B.vbAct+Hdc*Voff;
+  const dcOut=vout0+kin*Voff;
   const out=new Float64Array(Np);
   for(let i=0;i<Np;i++){const w=2*Math.PI*f*ts[i];let acc=0;
     for(const [n,b,h] of Hs){const a=n*w;acc+=b*(h.re*Math.sin(a)+h.im*Math.cos(a));}
     out[i]=Math.min(P.voh,Math.max(P.vol,dcOut+acc));}
-  const ideal=vin.map(v=>(1+G)*B.vbAct-G*v);
+  const ideal=vin.map(v=>vout0+kin*v);
   return {ts,vin,out,ideal,T};}
 function drawScope(cv,d,info){
   const frame=prep(cv);if(!frame)return;
@@ -642,7 +709,7 @@ function drawScope(cv,d,info){
   g.fillStyle=css('--muted');const tdiv=d.T/10;const tu=tdiv>=1e-3?[1e3,'мс']:tdiv>=1e-6?[1e6,'мкс']:[1e9,'нс'];
   g.fillText(`Развёртка ${num(tdiv*tu[0],3)} ${tu[1]}/дел`,m.l,H-6);
   g.fillText(`CH1 ${num((panes[0].hi-panes[0].lo)/8,3)} В/дел · CH2 ${num(P.vcc/8,3)} В/дел`,m.l,H-21,pw);
-  info.textContent=`Vвых: ${fx(Math.min(...d.out),3)}…${fx(Math.max(...d.out),3)} В; без фильтра: ${fx(Math.min(...d.ideal),3)}…${fx(Math.max(...d.ideal),3)} В`;
+  info.textContent=`Vвых: ${fx(Math.min(...d.out),3)}…${fx(Math.max(...d.out),3)} В; по DC: ${fx(Math.min(...d.ideal),3)}…${fx(Math.max(...d.ideal),3)} В`;
 }
 function renderScopes(c){if(!c||!graphsPanel.getClientRects().length)return;
   const f=Math.max(0.01,val('sf'))*1e3,A=val('sa'),o=val('so'),per=Math.min(10,Math.max(1,Math.round(val('sp'))));
@@ -682,26 +749,47 @@ function updVis(){const cu=S.type==='custom';$('fsf').disabled=!cu;$('qt').disab
   $('vbman').disabled=S.bmode==='auto';$('vbRange').disabled=S.bmode==='auto';}
 seg('typeSeg','type',()=>{updVis();computeAll();});
 seg('gainSeg','gmode',()=>{updVis();computeAll();});
-seg('biasSeg','bmode',()=>{updVis();computeAll(false);});
+seg('biasSeg','bmode',()=>{updVis();computeAll();});
 // логарифмический слайдер G 0,02…20
-function syncGainRange(){const g=val('gain');$('gainRange').value=Math.round(Math.log(g/0.02)/Math.log(1000)*1000);}
-$('gainRange').addEventListener('input',()=>{const g=0.02*Math.pow(1000,$('gainRange').value/1000);$('gain').value=g.toFixed(4);debounce(()=>computeAll(),60);});
-$('vbRange').addEventListener('input',()=>{$('vbman').value=($('vbRange').value/1000).toFixed(3);debounce(()=>computeAll(false),40);});
-$('sfRange').addEventListener('input',()=>{const f=0.1*Math.pow(2500,$('sfRange').value/1000);$('sf').value=f<10?f.toFixed(2):f.toFixed(1);debounce(()=>renderScopes(S.chosen),30);});
-let tmr=null;function debounce(fn,ms){clearTimeout(tmr);tmr=setTimeout(fn,ms);}
+function syncGainRange(){const g=val('gain');if(g>0)$('gainRange').value=Math.round(Math.log(g/0.02)/Math.log(1000)*1000);}
+let calcTimer,scopeTimer,reselectPending=false;
+function queueCalculation(reselect=true){
+  reselectPending ||= reselect;
+  clearTimeout(calcTimer);
+  calcTimer=setTimeout(()=>{
+    const shouldReselect=reselectPending;
+    reselectPending=false;
+    computeAll(shouldReselect);
+  },180);
+}
+function queueScopes(){clearTimeout(scopeTimer);scopeTimer=setTimeout(()=>renderScopes(S.chosen),90);}
+$('gainRange').addEventListener('input',()=>{const g=0.02*Math.pow(1000,$('gainRange').value/1000);$('gain').value=g.toFixed(4);queueCalculation();});
+$('vbRange').addEventListener('input',()=>{$('vbman').value=($('vbRange').value/1000).toFixed(3);queueCalculation();});
+const scopeMin=Number($('sf').min),scopeRatio=Number($('sf').max)/scopeMin;
+function syncScopeRange(){const f=val('sf');if(f>0)$('sfRange').value=Math.round(Math.log(f/scopeMin)/Math.log(scopeRatio)*1000);}
+$('sfRange').addEventListener('input',()=>{
+  const f=scopeMin*Math.pow(scopeRatio,$('sfRange').value/1000);
+  $('sf').value=String(Number(f.toPrecision(5)));
+  queueScopes();
+});
 const full=['fc','fsf','qt','fwork','vinmin','vinmax','r1','gain','vcc','hr','vout0','cmin','cmax','r3min','r3max','gbw','aol','cpar','tolr','tolc','sr'];
-full.forEach(id=>$(id).addEventListener('input',()=>{if(id==='gain')syncGainRange();debounce(()=>computeAll(id!=='vout0'&&id!=='tolr'&&id!=='tolc'&&id!=='sr'),250);}));
-$('vbman').addEventListener('input',()=>{$('vbRange').value=Math.round(val('vbman')*1000);debounce(()=>computeAll(false),200);});
-['sf','sa','so','sp'].forEach(id=>$(id).addEventListener('input',()=>debounce(()=>renderScopes(S.chosen),150)));
-$('themeBtn').addEventListener('click',()=>{const d=document.documentElement;const dark=d.dataset.theme!=='dark';d.dataset.theme=dark?'dark':'light';$('themeBtn').textContent=dark?'Светлая тема':'Тёмная тема';computeAll(false);});
+full.forEach(id=>$(id).addEventListener('input',()=>{if(id==='gain')syncGainRange();queueCalculation(!['tolr','tolc','sr'].includes(id));}));
+$('vbman').addEventListener('input',()=>{$('vbRange').value=Math.round(val('vbman')*1000);queueCalculation();});
+['sf','sa','so','sp'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='sf')syncScopeRange();queueScopes();}));
+$('themeBtn').addEventListener('click',()=>{const d=document.documentElement;const dark=d.dataset.theme!=='dark';d.dataset.theme=dark?'dark':'light';$('themeBtn').textContent=dark?'Светлая тема':'Тёмная тема';renderGraphs();});
 $('printBtn').addEventListener('click',()=>window.print());
 $('csvBtn').addEventListener('click',()=>{
   const q=s=>{s=String(s);return /[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
-  const c=S.chosen;const rows=[['Поз. обозначение','Номинал','Ряд / тип','Примечание'],...S.bom];
+  const c=S.chosen;
+  if(!c)return;
+  const rows=[['Поз. обозначение','Номинал','Ряд / тип','Примечание'],...S.bom];
   rows.push([]);rows.push(['Параметр','Значение']);
   rows.push(['Тип',S.type==='bessel'?'Бессель':S.type==='lp005'?'Фазолинейный 0,05°':'Пользовательский']);
   rows.push(['f−3дБ цель, Гц',P.fc]);rows.push(['f−3дБ реальная, Гц',Math.round(c.f3)]);rows.push(['f0, Гц',Math.round(c.f0)]);rows.push(['Q',c.q.toFixed(4).replace('.',',')]);
-  rows.push(['G',(c.R2/c.R1).toFixed(4).replace('.',',')]);rows.push(['Vb, В',S.B.vbAct.toFixed(4).replace('.',',')]);rows.push(['Vвых(0), В',S.B.vout0.toFixed(4).replace('.',',')]);
+  rows.push(['R2/R1',S.B.G.toFixed(6).replace('.',',')]);
+  rows.push(['Kу DC, В/В',S.B.kin.toFixed(6).replace('.',',')]);
+  rows.push(['|Kу| на рабочей частоте, дБ',db(cabs(Hreal(P.fwork,c).H)).toFixed(3).replace('.',',')]);
+  rows.push(['Vb, В',S.B.vbAct.toFixed(4).replace('.',',')]);rows.push(['Vвых(0), В',S.B.vout0.toFixed(4).replace('.',',')]);
   const csv='\uFEFF'+rows.map(r=>r.map(q).join(';')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='MFB_OPA863_BOM.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
 let graphFrame;
@@ -714,7 +802,7 @@ for(const canvas of canvases)graphResize.observe(canvas);
 window.addEventListener('resize',scheduleGraphs);
 window.addEventListener('beforeprint',renderGraphs);
 window.addEventListener('afterprint',scheduleGraphs);
-updVis();syncGainRange();computeAll();
+updVis();syncGainRange();syncScopeRange();computeAll();
 </script>
 </body>
 </html>
