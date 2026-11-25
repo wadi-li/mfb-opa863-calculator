@@ -34,6 +34,7 @@ section,aside{min-width:0}
 .card h3{font-size:13px;margin:12px 0 6px;color:var(--muted);font-weight:600;text-transform:none}
 aside .card{padding:12px 14px}
 .f{display:grid;grid-template-columns:1fr 118px;align-items:center;gap:6px;margin:5px 0}
+.f[hidden]{display:none}
 .f label{font-size:13px;color:var(--text)}
 .f small{display:block;color:var(--muted);font-size:11.5px}
 input,select{font:inherit;width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:4px 6px}
@@ -70,6 +71,17 @@ tbody.pick tr:hover td{background:var(--surface2)}
 .legend i.dash{background:none!important;border-top:2px dashed}
 .scopectl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:6px}
 .scopectl .f{grid-template-columns:auto 76px;margin:0}
+.scopectl .scope-choice{grid-template-columns:auto auto}
+input[type=checkbox]{width:auto;margin:0}
+.check{display:inline-flex;align-items:center;gap:5px;font-size:13px}
+.preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.preset-grid button{padding:4px}
+.preset-grid button[aria-pressed=true],#manualMode[aria-pressed=true],#lockNominals[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.actions button{padding:4px 6px;font-size:12px}
+.actions select{width:auto;padding:2px 4px}
+.preset-state{margin:5px 0;line-height:1.4}
+button:disabled{cursor:default;opacity:.55}
 #sfRange{width:120px}
 .scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .scope{min-width:0}
@@ -131,6 +143,47 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
 <main>
 <aside>
   <div class="card">
+    <h2>Номиналы MFB</h2>
+    <div class="preset-grid" id="presets" aria-label="Сохранённые наборы номиналов">
+      <button type="button" data-slot="0">1</button>
+      <button type="button" data-slot="1">2</button>
+      <button type="button" data-slot="2">3</button>
+      <button type="button" data-slot="3">4</button>
+      <button type="button" data-slot="4">5</button>
+      <button type="button" data-slot="5">6</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="lockNominals" aria-pressed="false">Зафиксировать номиналы</button>
+      <button type="button" id="manualMode" aria-pressed="false">Ручной пресет</button>
+    </div>
+    <div class="actions">
+      <select id="saveSlot" aria-label="Слот для записи номиналов">
+        <option value="0">Слот 1</option><option value="1">Слот 2</option><option value="2">Слот 3</option>
+        <option value="3">Слот 4</option><option value="4">Слот 5</option><option value="5">Слот 6</option>
+      </select>
+      <button type="button" id="storeNominals">Записать в слот</button>
+    </div>
+    <div class="note preset-state" id="nominalState" role="status"></div>
+    <div id="manualFields" hidden>
+      <div class="f"><label for="manualR1">R1 (R47), Ом</label><input id="manualR1" type="number" step="any"></div>
+      <div class="f"><label for="manualR2">R2 (R49), Ом</label><input id="manualR2" type="number" step="any"></div>
+      <div class="f"><label for="manualR3">R3 (R48), Ом</label><input id="manualR3" type="number" step="any"></div>
+      <div class="f"><label for="manualC1">C1 (C108), пФ</label><input id="manualC1" type="number" step="any"></div>
+      <div class="f"><label for="manualC2">C2 (C109), пФ</label><input id="manualC2" type="number" step="any"></div>
+    </div>
+    <details>
+      <summary>Настройки проекта</summary>
+      <div class="actions">
+        <button type="button" id="saveProject">Сохранить</button>
+        <button type="button" id="loadProject">Восстановить</button>
+        <button type="button" id="exportProject">Скачать JSON</button>
+        <button type="button" id="importProject">Загрузить JSON</button>
+      </div>
+      <input id="projectFile" type="file" accept=".json,application/json" hidden>
+      <div id="projectStatus" class="note preset-state" role="status"></div>
+    </details>
+  </div>
+  <div class="card">
     <h2>Фильтр</h2>
     <div class="seg" id="typeSeg">
       <button data-v="bessel" class="on">Бессель</button>
@@ -163,10 +216,11 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
     <div class="f"><label>Запас выхода до шин, В<small>Зависит от нагрузки и температуры</small></label><input id="hr" type="number" step="0.01" value="0.15"></div>
     <div class="seg" id="biasSeg">
       <button data-v="auto" class="on">Vвых(0) задано</button>
-      <button data-v="man">Vb вручную</button>
+      <button data-v="man">Делитель</button>
+      <button data-v="ref">Буфер Vb</button>
     </div>
     <div class="f" id="rowV0"><label>Vвых при Vвх = 0, В</label><input id="vout0" type="number" step="0.01" value="1.65"></div>
-    <div class="f" id="rowVb"><label>Vb для подбора делителя, В</label><input id="vbman" type="number" step="0.001" value="0.0786"></div>
+    <div class="f" id="rowVb"><label id="vbLabel" for="vbman">Vb, В</label><input id="vbman" type="number" step="0.001" value="1.4"></div>
     <input id="vbRange" type="range" min="0" max="3300" value="79" aria-label="Смещение Vb">
   </div>
 
@@ -176,11 +230,14 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
     <div class="f"><label>Cmax, пФ</label><input id="cmax" type="number" value="10000"></div>
     <div class="f"><label>R3 мин, Ом</label><input id="r3min" type="number" value="100"></div>
     <div class="f"><label>R3 макс, Ом</label><input id="r3max" type="number" value="100000"></div>
-    <h3>Модель OPA863 (VS = 3 В)</h3>
+    <h3>Модель OPAx863 (VS = 3 В)</h3>
+    <div class="f"><label for="opPart">Корпус ОУ</label><select id="opPart"><option value="opa863">OPA863DBVR</option><option value="opa4863">OPA4863PWR</option></select></div>
     <div class="f"><label>GBW, МГц</label><input id="gbw" type="number" value="50"></div>
     <div class="f"><label>Aol, дБ</label><input id="aol" type="number" value="123"></div>
     <div class="f"><label>Cвх IN− + плата, пФ<small>0,9 синф. + 0,5 диф. + монтаж</small></label><input id="cpar" type="number" step="0.1" value="1.9"></div>
     <div class="f"><label>SR, В/мкс</label><input id="sr" type="number" value="105"></div>
+    <label class="check"><input id="tvsEnabled" type="checkbox" checked> SP3205-01ETG на IN−</label>
+    <div class="f"><label for="tvsBr">VBR при 1 мА, В</label><input id="tvsBr" type="number" step="0.1" min="3.6" max="5.5" value="5.5"></div>
     <h3>Допуски (Монте-Карло)</h3>
     <div class="f"><label>Резисторы, ±%</label><input id="tolr" type="number" step="0.1" value="1"></div>
     <div class="f"><label>Конденсаторы, ±%<small>C0G/NP0</small></label><input id="tolc" type="number" step="0.5" value="5"></div>
@@ -198,7 +255,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
         <h2>Частотные характеристики</h2>
         <p id="graphError" class="msg bad" role="status" hidden></p>
       </div>
-      <div class="legend"><span><i style="background:var(--ch2)"></i>с OPA863 (E-номиналы)</span><span><i class="dash" style="border-color:var(--ch3)"></i>целевая при том же |Kу DC|</span><span><i style="background:var(--ch1)"></i>рабочая полоса / fc</span></div>
+      <div class="legend"><span><i style="background:var(--ch2)"></i>расчёт OPAx863</span><span><i class="dash" style="border-color:var(--ch3)"></i>целевая при том же |Kу DC|</span><span><i style="background:var(--ch1)"></i>рабочая полоса / fc</span><strong id="loopStatus"></strong></div>
       <div class="chart-grid">
         <canvas id="cMag" aria-label="Амплитудно-частотная характеристика"></canvas>
         <canvas id="cGd" aria-label="Групповая задержка"></canvas>
@@ -215,20 +272,22 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
         <div class="f"><label for="sa">Амплитуда, В</label><input id="sa" type="number" step="0.1" value="30"></div>
         <div class="f"><label for="so">Смещение, В</label><input id="so" type="number" step="0.1" value="0"></div>
         <div class="f"><label for="sp">Периодов</label><input id="sp" type="number" min="1" max="10" value="2"></div>
+        <div class="f scope-choice"><label for="scopeNode">CH2</label><select id="scopeNode"><option value="out">Выход ОУ</option><option value="minus">Вход IN−</option></select></div>
+        <label class="check"><input id="scopeRecovery" type="checkbox"> Снять перегрузку после 1 периода</label>
       </div>
-      <div class="legend"><span><i style="background:var(--ch1)"></i>CH1: вход Vвх</span><span><i class="dash" style="border-color:var(--ch3)"></i>пересчёт по Kу DC</span><span><i style="background:var(--ch2)"></i>CH2: выход ОУ</span><span><i class="dash" style="border-color:var(--bad)"></i>пределы выхода</span></div>
+      <div class="legend"><span><i style="background:var(--ch1)"></i>CH1: вход</span><span><i style="background:var(--ch2)"></i>CH2: расчёт</span><span><i class="dash" style="border-color:var(--bad)"></i>CH2: границы</span><span id="scopeStatus" role="status"></span></div>
       <div class="scopes">
         <div class="scope"><h3>Треугольник</h3><canvas id="sTri" aria-label="Осциллограмма треугольника"></canvas><div class="note" id="iTri"></div></div>
         <div class="scope"><h3>Меандр</h3><canvas id="sSq" aria-label="Осциллограмма меандра"></canvas><div class="note" id="iSq"></div></div>
         <div class="scope"><h3>Синусоида</h3><canvas id="sSin" aria-label="Осциллограмма синусоиды"></canvas><div class="note" id="iSin"></div></div>
       </div>
-      <p class="note">Установившийся режим. Каждая гармоника проходит через H(f). Затем применяется ограничение по выходному размаху. Задержка фильтра видна относительно пунктира.</p>
+      <p class="note">Нелинейная модель ОУ: SR, насыщение, защита входов и TVS. Время восстановления оценивается по возврату выхода и IN− к установившимся уровням.</p>
     </div>
   </section>
 
   <section id="resultsPanel" aria-labelledby="resultsView" hidden>
   <div class="card">
-    <h2>Результат подбора</h2>
+    <h2>Расчёт выбранных номиналов</h2>
     <div id="msgs"></div>
     <div class="kpis" id="kpis"></div>
   </div>
@@ -237,7 +296,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
     <div class="card">
       <h2>Схема</h2>
       <div class="svgwrap" id="schem"></div>
-      <p class="note">C1 — на общий провод (AC-земля). Vb — от делителя с развязкой Cb или от ЦАП/опоры. Цифры у выводов — DBV-5 (SOT-23-5): 1 OUT, 2 V−, 3 IN+, 4 IN−, 5 V+.</p>
+      <p class="note" id="schemNote"></p>
     </div>
     <div class="card">
       <h2>Перечень компонентов</h2>
@@ -248,8 +307,8 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
   </div>
 
   <div class="card">
-    <h2>Варианты подбора</h2>
-    <p class="note" style="margin-top:0">Ранжирование — по отклонению реальной АФЧХ (с GBW, Aol и Cвх) от целевой в полосе 0,05…2·fc и по ошибке f−3дБ. Щелчок по строке выбирает вариант.</p>
+    <h2 id="candsHeading">Варианты подбора</h2>
+    <p class="note" style="margin-top:0" id="candsHelp">Ранжирование по отклонению АФЧХ и частоты среза. Щелчок по строке выбирает вариант.</p>
     <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>R2</th><th>R3</th><th>C1</th><th>C2</th><th>f0 идеал.</th><th>Q идеал.</th><th>f−3дБ реал.</th><th>Подъём</th><th>Ошибка</th></tr></thead><tbody id="cands" class="pick"></tbody></table></div>
   </div>
 
@@ -260,8 +319,9 @@ f0 = 1 / (2π·√(R2·R3·C1·C2))      Q = √(R2·R3·C1·C2) / (C2·(R2 + R3
 Условие реализуемости: C1/C2 ≥ 4·Q²·(1 + R2/R1)
 DC: G = R2/R1; Kу = −G·k; Vвых = k·[(1 + G)·Vb − G·Vвх], где k = A₀/(A₀ + 1 + G).
 Бессель 2-го порядка: f0 = 1,2736·f−3дБ, Q = 0,5773;  фазолинейный 0,05°: f0 = 1,2098·f−3дБ, Q = 0,5997
-Модель ОУ: A(s) = A₀/(1 + s·A₀/(2π·GBW)), Cвх на IN−. Vb считается постоянным. Токи смещения, выходная нагрузка и динамика насыщения в этой модели не учитываются.</div>
-    <p class="note">Номера C1 и C2 соответствуют схеме выше. Формулы MFB приведены в <a href="https://www.ti.com/lit/an/sloa049d/sloa049d.pdf">TI SLOA049D</a>, параметры ОУ — в <a href="https://www.ti.com/lit/ds/symlink/opa863.pdf">TI SBOS982</a>, таблица VS = 3 В.</p>
+Линейная модель малых сигналов: A(s) = A₀/(1 + s·A₀/(2π·GBW)). При включённой TVS к Cвх на IN− добавляется 0,3 пФ. Устойчивость оценивается по полюсам и |Aβ| = 1.</div>
+    <p class="note">Во временной модели Vb постоянно, выход ограничен по размаху и SR. Токи диодов аппроксимированы, 3,3 В у SP3205 — рабочее обратное напряжение. Восстановление измеряется до ±1 % доступного размаха Vвых и ±20 мВ для IN−. Учитывается основной каскад до R51. Входная SMF60CA, нагрузка после R51, паразитики разводки и внутреннее время выхода ОУ из насыщения за пределами модели.</p>
+    <p class="note">Номера C1 и C2 соответствуют схеме выше. Исходные данные: <a href="https://www.ti.com/lit/an/sloa049d/sloa049d.pdf">TI SLOA049D</a>, <a href="https://www.ti.com/lit/ds/symlink/opa863.pdf">TI SBOS982</a>, <a href="https://www.littelfuse.com/assetdocs/littelfuse-tvs-diode-array-sp3205-datasheet?assetguid=6c8ba10e-cc85-4256-b285-8a477e1436d5">Littelfuse SP3205</a>.</p>
   </div>
   </section>
 </section>
@@ -280,7 +340,7 @@ function neighE(list,x){ // ближайшие снизу и сверху
 function fmtR(v){if(v>=1e6)return trim(v/1e6)+' МОм';if(v>=1e3)return trim(v/1e3)+' кОм';return trim(v)+' Ом';}
 function fmtC(v){if(v>=1e-6)return trim(v*1e6)+' мкФ';if(v>=1e-9)return trim(v*1e9)+' нФ';return trim(v*1e12)+' пФ';}
 function fmtF(v){if(v>=1e6)return num(v/1e6,3)+' МГц';if(v>=1e3)return num(v/1e3,3)+' кГц';return num(v,3)+' Гц';}
-function trim(x){return (+x.toPrecision(3)).toString().replace('.',',');}
+function trim(x){return (+x.toPrecision(10)).toString().replace('.',',');}
 function num(x,p=3){if(!isFinite(x))return '—';return (+x.toPrecision(p)).toLocaleString('ru-RU',{maximumFractionDigits:6});}
 function fx(x,d=3){if(!isFinite(x))return '—';return x.toFixed(d).replace('.',',').replace('-','−');}
 const val=id=>parseFloat(String($(id).value).replace(',','.'));
@@ -339,27 +399,44 @@ function groupDelay(response,f){
 }
 
 // ---------- состояние ----------
-const S={type:'bessel',gmode:'auto',bmode:'auto',sel:0,cands:[],chosen:null};
+const S={type:'bessel',gmode:'auto',bmode:'auto',sel:0,cands:[],chosen:null,nominalMode:'auto',fixed:null,slot:null};
 const PROTO={bessel:{k:1.2736,q:0.5773},lp005:{k:1.2098,q:0.5997}};
+const NOMINAL_IDS={R1:'manualR1',R2:'manualR2',R3:'manualR3',C1:'manualC1',C2:'manualC2'};
+const BOARD={R1:10000,R2:470,R3:750,C1:150e-12,C2:100e-12};
+const PARTS={
+  opa863:{name:'OPA863',order:'OPA863DBVR',housing:'SOT-23-5',minus:4,neg:2,pos:5},
+  opa4863:{name:'OPA4863.1',order:'OPA4863PWR',housing:'TSSOP-14',minus:2,neg:11,pos:4}
+};
+const onlyNominals=c=>Object.fromEntries(Object.keys(NOMINAL_IDS).map(key=>[key,c[key]]));
+const validNominals=c=>c&&Object.keys(NOMINAL_IDS).every(key=>Number.isFinite(c[key])&&
+  (key[0]==='R'?c[key]>=1&&c[key]<=1e9:c[key]>=1e-14&&c[key]<=1e-2));
+const manualNominals=()=>Object.fromEntries(Object.entries(NOMINAL_IDS).map(([key,id])=>[key,val(id)*(key[0]==='C'?1e-12:1)]));
+const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 
 function readP(){
   P.fc=val('fc')*1e6;P.fsf=val('fsf');P.qt=val('qt');P.f0t=P.fc*P.fsf;P.fwork=val('fwork')*1e3;
   P.vinmin=val('vinmin');P.vinmax=val('vinmax');P.r1Input=val('r1');
   P.vcc=val('vcc');P.hr=val('hr');P.vol=P.hr;P.voh=P.vcc-P.hr;
   P.cmin=val('cmin')*1e-12;P.cmax=val('cmax')*1e-12;P.r3min=val('r3min');P.r3max=val('r3max');
-  P.gbw=val('gbw');P.A0=Math.pow(10,val('aol')/20);P.cpar=val('cpar')*1e-12;P.sr=val('sr');
+  P.gbw=val('gbw');P.A0=Math.pow(10,val('aol')/20);P.sr=val('sr');
+  P.tvsBr=$('tvsEnabled').checked?val('tvsBr'):0;
+  P.cpar=(val('cpar')+($('tvsEnabled').checked?0.3:0))*1e-12;
   P.tolr=val('tolr')/100;P.tolc=val('tolc')/100;
-  if(!Object.values(P).every(Number.isFinite))return 'Заполните числовые параметры расчёта.';
+  const auto=S.nominalMode==='auto';
+  const modelNumbers=[P.fc,P.fsf,P.qt,P.f0t,P.fwork,P.vinmin,P.vinmax,P.vcc,P.hr,P.gbw,P.A0,P.sr,P.cpar,P.tvsBr,P.tolr,P.tolc];
+  if(auto)modelNumbers.push(P.r1Input,P.cmin,P.cmax,P.r3min,P.r3max);
+  if(!modelNumbers.every(Number.isFinite))return 'Заполните числовые параметры расчёта.';
   if(P.fc<=0||P.fsf<=0||P.qt<=0||P.fwork<0)return 'Задайте положительные частоту среза, FSF и Q. Рабочая частота может быть нулевой.';
-  if(P.vinmin>=P.vinmax||P.r1Input<10)return 'Vвх мин должно быть меньше Vвх макс, R1 — от 10 Ом.';
+  if(P.vinmin>=P.vinmax||(auto&&P.r1Input<10))return 'Vвх мин должно быть меньше Vвх макс, R1 для автоподбора — от 10 Ом.';
   if(P.vcc<2.7||P.vcc>12.6||P.hr<0||P.vol>=P.voh)return 'Задайте питание 2,7…12,6 В и запас от 0 до половины питания.';
-  if(P.cmin<=0||P.r3min<=0||P.cmax<P.cmin||P.r3max<P.r3min)return 'Проверьте пределы подбора для C и R3.';
-  if(P.gbw<=0||P.A0<1||P.sr<=0||P.cpar<0||P.tolr<0||P.tolr>=1||P.tolc<0||P.tolc>=1)return 'Проверьте параметры модели ОУ и допуски (от 0 до 100 %, не включая 100 %).';
+  if(auto&&(P.cmin<=0||P.r3min<=0||P.cmax<P.cmin||P.r3max<P.r3min))return 'Проверьте пределы подбора для C и R3.';
+  if(P.gbw<=0||P.A0<1||P.sr<=0||val('cpar')<0||P.tolr<0||P.tolr>=1||P.tolc<0||P.tolc>=1)return 'Проверьте параметры модели ОУ и допуски (от 0 до 100 %, не включая 100 %).';
+  if($('tvsEnabled').checked&&(P.tvsBr<3.6||P.tvsBr>5.5))return 'Для модели SP3205 задайте VBR от 3,6 до 5,5 В.';
   const bias=S.bmode==='auto'?val('vout0'):val('vbman');
-  if(!Number.isFinite(bias)||bias<0||(S.bmode==='man'&&bias>P.vcc))return 'Проверьте заданное смещение. Для Vb допустим диапазон от 0 до напряжения питания.';
+  if(!Number.isFinite(bias)||bias<0||(S.bmode!=='auto'&&bias>P.vcc))return 'Проверьте заданное смещение. Для Vb допустим диапазон от 0 до напряжения питания.';
   const requested=val('gain');
-  if(S.gmode==='man'&&!(requested>=0.02&&requested<=20))return 'Задайте |Kу| в диапазоне 0,02…20 В/В.';
-  P.R1=nearestE(E24,P.r1Input);
+  if(auto&&S.gmode==='man'&&!(requested>=0.02&&requested<=20))return 'Задайте |Kу| в диапазоне 0,02…20 В/В.';
+  if(auto)P.R1=nearestE(E24,P.r1Input);
   $('vbRange').max=Math.round(P.vcc*1000);
   return '';
 }
@@ -379,7 +456,7 @@ function chooseR2(){
     const error=r2=>Math.abs(-dcGains(r2,P.R1).kin-target);
     return opts.reduce((best,r2)=>error(r2)<error(best)?r2:best);
   }
-  const fixedDivider=S.bmode==='man'?biasDivider(val('vbman')):null;
+  const fixedDivider=S.bmode!=='auto'?dividerFor(val('vbman')):null;
   const targetV0=fixedDivider?0:val('vout0');
   for(const r2 of opts.reverse()){
     const gains=dcGains(r2,P.R1);
@@ -395,22 +472,64 @@ function searchR2(R2,nTop=80,keep=12){
   for(const C1 of Cs)for(const C2 of Cs){
     const r3i=1/(w0*w0*R2*C1*C2);if(r3i<P.r3min/1.2||r3i>P.r3max*1.2)continue;
     for(const R3 of neighE(E24,r3i)){if(R3<P.r3min||R3>P.r3max)continue;
-      const b2=R2*R3*C1*C2,b1=C2*(R2+R3+R2*R3/P.R1);const f0=1/(2*Math.PI*Math.sqrt(b2)),q=Math.sqrt(b2)/b1;
-      const e0=Math.abs(Math.log(f0/P.f0t))+Math.abs(Math.log(q/P.qt));
-      list.push({R1:P.R1,R2,R3,C1,C2,f0,q,e0});}}
+      list.push(candidateNominals({R1:P.R1,R2,R3,C1,C2}));}}
   list.sort((a,b)=>a.e0-b.e0);
   const top=list.slice(0,nTop);
-  for(const c of top){
-    const H0=Math.abs(dcGains(R2,P.R1).kin);c.H0=H0;let err=0,n=0;
-    for(let i=0;i<40;i++){const f=P.fc*0.05*Math.pow(40,i/39);const h=cs(-1/H0,Hreal(f,c).H);const t=Htarget(f);const d=csub(h,t);err+=d.re*d.re+d.im*d.im;n++;}
-    c.err=Math.sqrt(err/n);
-    if(c.C2<5*P.cpar)c.err+=0.02*(5*P.cpar/c.C2);
-    if(c.R3>50e3)c.err+=0.005*(c.R3/50e3);
-    c.f3=f3db(c,H0);
-    c.pk=Number.isFinite(c.f3)?peakDb(c,H0):NaN;
-    c.err+=Number.isFinite(c.f3)?0.6*Math.abs(c.f3/P.fc-1):Infinity;}
+  top.forEach(evaluateCandidate);
   top.sort((a,b)=>a.err-b.err);
-  return top.filter(c=>Number.isFinite(c.err)).slice(0,keep);}
+  return top.filter(c=>c.stable&&Number.isFinite(c.err)).slice(0,keep);}
+function candidateNominals(n){
+  const {R1,R2,R3,C1,C2}=n;
+  const b2=R2*R3*C1*C2,b1=C2*(R2+R3+R2*R3/R1);
+  const f0=1/(2*Math.PI*Math.sqrt(b2)),q=Math.sqrt(b2)/b1;
+  return {...n,f0,q,e0:Math.abs(Math.log(f0/P.f0t))+Math.abs(Math.log(q/P.qt))};
+}
+function evaluateCandidate(c){
+  c.H0=Math.abs(dcGains(c.R2,c.R1).kin);
+  let error=0;
+  for(let i=0;i<40;i++){
+    const f=P.fc*0.05*Math.pow(40,i/39);
+    const delta=csub(cs(-1/c.H0,Hreal(f,c).H),Htarget(f));
+    error+=delta.re**2+delta.im**2;
+  }
+  c.stable=stablePoles(c);
+  c.f3=f3db(c,c.H0);
+  c.pk=Number.isFinite(c.f3)?peakDb(c,c.H0):NaN;
+  c.err=Math.sqrt(error/40)+0.6*Math.abs(c.f3/P.fc-1);
+  if(c.C2<5*P.cpar)c.err+=0.02*(5*P.cpar/c.C2);
+  if(c.R3>50e3)c.err+=0.005*(c.R3/50e3);
+  return c;
+}
+function stablePoles(c){
+  const wt=2*Math.PI*P.gbw*1e6;
+  const g=1+c.R2/c.R1;
+  const r=c.R2+c.R3*g;
+  const ct=c.C2+P.cpar;
+  const k1=r*ct+c.R2*c.C1,k2=c.R2*c.R3*c.C1*ct;
+  const d0=1+g/P.A0,d1=r*c.C2+k1/P.A0+g/wt;
+  const d2=c.R2*c.R3*c.C1*c.C2+k2/P.A0+k1/wt,d3=k2/wt;
+  // Критерий Рауса–Гурвица для кубического знаменателя с положительными коэффициентами.
+  return d1*d2>d0*d3;
+}
+function phaseMargin(c){
+  const first=Math.min(P.fc,c.f0,P.gbw*1e6/P.A0)/100;
+  const last=Math.max(P.fc,c.f0,P.gbw*1e6)*100;
+  let prev={f:first,mag:db(cabs(loopT(first,c))),phase:carg(loopT(first,c))};
+  let worst=null;
+  for(let i=1;i<=600;i++){
+    const f=first*(last/first)**(i/600), t=loopT(f,c);
+    const mag=db(cabs(t));
+    let phase=carg(t);
+    phase+=2*Math.PI*Math.round((prev.phase-phase)/(2*Math.PI));
+    if(prev.mag>0&&mag<=0){
+      const frac=prev.mag/(prev.mag-mag);
+      const degrees=180+(prev.phase+frac*(phase-prev.phase))*180/Math.PI;
+      if(!worst||degrees<worst.degrees)worst={degrees,hz:prev.f*(f/prev.f)**frac};
+    }
+    prev={f,mag,phase};
+  }
+  return worst;
+}
 function goodCand(c){return Math.abs(c.f3/P.fc-1)<0.05&&c.err<0.06;}
 function biasDivider(vb){
   if(vb<=0.0005)return {type:'gnd',vb:0};
@@ -423,7 +542,12 @@ function biasDivider(vb){
 // ---------- расчёт ----------
 function computeAll(resel=true){
   const error=readP();
-  if(error||resel||!S.cands.length){
+  if(!error&&S.nominalMode!=='auto'){
+    const parts=S.nominalMode==='manual'?manualNominals():S.fixed;
+    S.sel=0;
+    S.cands=validNominals(parts)?[evaluateCandidate(candidateNominals(parts))]:[];
+    S.error='Проверьте номиналы. R1–R3: 1 Ом…1 ГОм, C1–C2: 0,01 пФ…10 мФ.';
+  }else if(error||resel||!S.cands.length){
     const R2=error?null:chooseR2();
     S.sel=0;
     S.cands=R2?searchR2(R2):[];
@@ -432,11 +556,15 @@ function computeAll(resel=true){
       : 'В диапазоне |Kу| 0,02…20 В/В нет подходящего R2 ряда E24. Проверьте R1, входной размах и смещение.');
   }
   const c=S.cands[S.sel];S.chosen=c;
+  updateNominalUI();
   renderMsgsAndKpis(c);renderTable();renderSchem(c);renderGraphs();
+}
+function dividerFor(vb){
+  return S.bmode==='ref'?{type:'ref',vb}:biasDivider(vb);
 }
 function biasInfo(gains,fixedDivider=null){
   const vbTarget=S.bmode==='auto'?val('vout0')/gains.kbias:val('vbman');
-  const div=fixedDivider||biasDivider(vbTarget);
+  const div=fixedDivider||dividerFor(vbTarget);
   return {...gains,vbTarget,div,vbAct:div.vb,vout0:gains.kbias*div.vb};
 }
 
@@ -448,12 +576,17 @@ function renderMsgsAndKpis(c){
   if(!c){
     graphError.textContent=S.error;
     box.innerHTML='<div class="msg bad">'+S.error+'</div>';
-    for(const id of ['gainActual','kpis','bom','dc'])$(id).textContent='';
+    for(const id of ['gainActual','kpis','bom','dc','loopStatus'])$(id).textContent='';
     return;
   }
   const B=biasInfo(dcGains(c.R2,c.R1));S.B=B;
   const {G,kin}=B;
-  if(S.bmode==='auto'){$('vbman').value=B.vbAct.toFixed(6);$('vbRange').value=Math.round(B.vbAct*1000);}
+  const margin=phaseMargin(c);
+  const stability=c.stable?'Устойчивая линейная модель':'Неустойчивая линейная модель';
+  const marginText=margin?`Запас по фазе ${fx(margin.degrees,1)}° на ${fmtF(margin.hz)}`:'Пересечение 0 дБ не найдено';
+  $('loopStatus').textContent=c.stable?`Малый сигнал · ${marginText}`:stability;
+  m.push([!c.stable?'bad':margin&&margin.degrees<45?'warn':'ok',`${stability}. ${marginText}.`]);
+  if(P.tvsBr&&B.vbAct>3.3)m.push(['warn','Vb выше 3,3 В. Для линейной оценки TVS представлен только ёмкостью, ток включён во временной модели.']);
   $('gainActual').textContent=`Kу DC = ${num(kin,5)} В/В (${fx(db(-kin),2)} дБ), R2 = ${fmtR(c.R2)}`;
   const hw=Hreal(P.fwork,c);
   const workGain=cabs(hw.H),gw=db(workGain/c.H0),ph=carg(hw.H)*180/Math.PI;
@@ -507,18 +640,23 @@ function renderMsgsAndKpis(c){
   ];
   $('kpis').innerHTML=k.map(([l,v,d])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('');
   // BOM
+  const autoParts=S.nominalMode==='auto';
+  const rSeries=autoParts?'E24, 1 %':'—',cSeries=autoParts?'E6, C0G':'—';
   const bom=[
-    ['R1',fmtR(c.R1),'E24, 1 %',`входной резистор, до ${num(p1*1000,3)} мВт`],
-    ['R2',fmtR(c.R2),'E24, 1 %',`обратная связь, Kу DC ≈ ${num(kin,5)} В/В`],
-    ['R3',fmtR(c.R3),'E24, 1 %','к IN−'],
-    ['C1',fmtC(c.C1),'E6, C0G','узел R1/R2/R3 → GND'],
-    ['C2',fmtC(c.C2),'E6, C0G','IN− → OUT, минимальная длина'],
+    ['R1',fmtR(c.R1),rSeries,`входной резистор, до ${num(p1*1000,3)} мВт`],
+    ['R2',fmtR(c.R2),rSeries,`обратная связь, Kу DC ≈ ${num(kin,5)} В/В`],
+    ['R3',fmtR(c.R3),rSeries,'к IN−'],
+    ['C1',fmtC(c.C1),cSeries,'узел R1/R2/R3 → GND'],
+    ['C2',fmtC(c.C2),cSeries,'IN− → OUT, минимальная длина'],
   ];
   if(B.div.type==='div'){bom.push(['R4',fmtR(B.div.Rt),'E24, 0,1–1 %','Vcc → IN+']);bom.push(['R5',fmtR(B.div.Rb),'E24, 0,1–1 %','IN+ → GND']);
     bom.push(['C3','10 мкФ','E6, X7R',`развязка Vb, fср = ${fmtF(1/(2*Math.PI*B.div.rth*10e-6))}`]);}
+  else if(B.div.type==='ref')bom.push(['IN+',fx(B.vbAct,4)+' В','—','внешний буфер Vb']);
   else bom.push(['IN+',B.div.type==='gnd'?'на GND':'на Vcc','—','делитель не нужен']);
-  bom.push(['C4','100 нФ','E6, X7R','развязка V+ у вывода 5']);
-  bom.push(['DA1','OPA863DBVR','—','SOT-23-5, TI']);
+  if(P.tvsBr)bom.push(['VD22','SP3205-01ETG','—','катод на IN−, анод на GND']);
+  const part=PARTS[$('opPart').value];
+  bom.push(['C4','100 нФ','E6, X7R',`развязка V+ у вывода ${part.pos}`]);
+  bom.push(['DA1',part.order,'—',part.housing+', TI']);
   S.bom=bom;
   $('bom').innerHTML=bom.map(r=>`<tr>${r.map((x,i)=>`<td${i==1?' class="mono"':''}>${x}</td>`).join('')}</tr>`).join('');
   $('dc').innerHTML=[
@@ -543,13 +681,20 @@ function monteCarlo(c){
   return {f3min,f3max,gwmin,gwmax};}
 
 function renderTable(){
+  const auto=S.nominalMode==='auto';
+  $('candsHeading').textContent=auto?'Варианты подбора':'Заданные номиналы';
+  $('candsHelp').textContent=auto?'Ранжирование по отклонению АФЧХ и частоты среза. Щелчок по строке выбирает вариант.':'Оценка отклонения от текущей цели при заданных R и C.';
+  $('cands').classList.toggle('pick',auto);
   $('cands').innerHTML=S.cands.map((c,i)=>`<tr data-i="${i}" class="${i===S.sel?'sel':''}"><td>${i+1}</td><td class="mono">${fmtR(c.R2)}</td><td class="mono">${fmtR(c.R3)}</td><td class="mono">${fmtC(c.C1)}</td><td class="mono">${fmtC(c.C2)}</td><td>${fmtF(c.f0)}</td><td>${num(c.q,4)}</td><td>${fmtF(c.f3)}</td><td>${fx(c.pk,3)} дБ</td><td>${num(c.err*100,3)} %</td></tr>`).join('');
 }
-$('cands').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)return;S.sel=+tr.dataset.i;computeAll(false);});
+$('cands').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr||S.nominalMode!=='auto')return;S.sel=+tr.dataset.i;computeAll(false);});
 
 // ---------- схема ----------
 function renderSchem(c){
-  if(!c){$('schem').innerHTML='';return;}const B=S.B;
+  if(!c){$('schem').innerHTML='';$('schemNote').textContent='';return;}
+  const B=S.B;
+  const part=PARTS[$('opPart').value];
+  $('schemNote').textContent=`${part.order} (${part.housing}), показан первый канал. C1 — на GND. Номиналы слота «схема» соответствуют R47, R49, R48, C108 и C109.`;
   const st='stroke="currentColor" stroke-width="1.6" fill="none"';
   const res=(x,y,vert,lab,v)=>vert?`<rect x="${x-7}" y="${y}" width="14" height="40" ${st}/><text x="${x+12}" y="${y+16}" class="t">${lab}</text><text x="${x+12}" y="${y+31}" class="v">${v}</text>`
     :`<rect x="${x}" y="${y-7}" width="44" height="14" ${st}/><text x="${x+22}" y="${y-13}" text-anchor="middle" class="t">${lab}</text><text x="${x+22}" y="${y+24}" text-anchor="middle" class="v">${v}</text>`;
@@ -569,15 +714,20 @@ function renderSchem(c){
   s+=L(190,150,190,45)+L(190,45,290,45)+res(290,45,false,'R2',fmtR(c.R2))+L(334,45,520,45)+L(520,45,520,170);
   // R3 к IN−
   s+=L(190,150,230,150)+res(230,150,false,'R3',fmtR(c.R3))+L(274,150,340,150)+dot(340,150);
+  if(P.tvsBr){
+    s+=dot(308,150)+L(308,150,308,203)+L(299,203,317,203)+L(299,203,296,207)+L(317,203,320,199);
+    s+=`<polygon points="298,220 318,220 308,203" ${st}/><text x="292" y="212" text-anchor="end" class="t">VD22</text><text x="292" y="227" text-anchor="end" class="v">SP3205-01ETG</text>`;
+    s+=L(308,220,308,246)+gnd(308,246);
+  }
   // C2
   s+=L(340,150,340,95)+L(340,95,460,95)+cap(460,95,false,'C2',fmtC(c.C2))+L(466,95,520,95)+dot(520,95);
   // ОУ: треугольник
   s+=`<polygon points="380,130 380,210 470,170" ${st}/>`+L(340,150,380,150)+`<text x="386" y="155" class="t">−</text><text x="386" y="196" class="t">+</text>`;
-  s+=`<text x="397" y="174" class="v">OPA863</text><text x="370" y="146" class="p">4</text><text x="370" y="187" class="p">3</text><text x="474" y="164" class="p">1</text>`;
+  s+=`<text x="397" y="174" class="v">${part.name}</text><text x="370" y="146" class="p">${part.minus}</text><text x="370" y="187" class="p">3</text><text x="474" y="164" class="p">1</text>`;
   s+=L(470,170,560,170)+dot(520,170)+`<circle cx="564" cy="170" r="4" ${st}/><text x="574" y="166" class="t">Vвых</text><text x="574" y="182" class="v">${fx(P.vol,2)}…${fx(P.voh,2)} В</text>`;
   // питание
-  s+=L(425,150,425,136)+L(417,136,433,136)+`<text x="429" y="148" class="p">5</text>`;
-  s+=L(425,190,425,240)+gnd(425,240)+`<text x="429" y="236" class="p">2</text>`;
+  s+=L(425,150,425,136)+L(417,136,433,136)+`<text x="429" y="148" class="p">${part.pos}</text>`;
+  s+=L(425,190,425,240)+gnd(425,240)+`<text x="429" y="236" class="p">${part.neg}</text>`;
   s+=`<text x="400" y="130" class="v">+${fx(P.vcc,1)} В</text>`;
   // IN+ смещение
   s+=L(380,190,330,190)+L(330,190,330,260);
@@ -586,7 +736,8 @@ function renderSchem(c){
     s+=L(330,260,330,280)+res(330,280,true,'R5',fmtR(B.div.Rb))+L(330,320,330,335)+gnd(330,335);
     s+=L(330,260,560,260)+L(560,260,560,250)+res(560,210,true,'R4',fmtR(B.div.Rt))+L(560,210,560,200)+`<text x="540" y="195" class="v">+${fx(P.vcc,1)} В</text>`;
     s+=L(330,260,270,260)+L(270,260,270,290)+cap(270,290,true,'C3','10 мкФ',-58)+L(270,296,270,320)+gnd(270,320);
-  } else if(B.div.type==='gnd'){s+=gnd(330,260)+`<text x="338" y="254" class="t">Vb = 0</text>`;}
+  } else if(B.div.type==='ref'){s+=`<circle cx="330" cy="264" r="4" ${st}/><text x="344" y="262" class="t">Буфер Vb = ${fx(B.vbAct,4)} В</text>`;}
+  else if(B.div.type==='gnd'){s+=gnd(330,260)+`<text x="338" y="254" class="t">Vb = 0</text>`;}
   else {s+=`<text x="338" y="266" class="v">к +${fx(P.vcc,1)} В (Vb = Vcc)</text>`;}
   s+=`<text x="20" y="360" class="v">Kу DC = ${fx(B.kin,5)} В/В, f−3дБ ≈ ${fmtF(c.f3)}, Q = ${num(c.q,4)}. Vвых DC = ${fx(B.kbias,5)}·Vb − ${fx(-B.kin,5)}·Vвх</text>`;
   s+='</svg>';$('schem').innerHTML=s;
@@ -632,8 +783,9 @@ function plotLog(cv,o){
 }
 function renderPlots(c){
   if(!c)return;
-  const low=Math.min(P.fc,c.f3,P.fwork||Infinity);
-  const high=Math.max(P.fc,c.f3,P.fwork);
+  const cutoff=Number.isFinite(c.f3)?c.f3:c.f0;
+  const low=Math.min(P.fc,cutoff,P.fwork||Infinity);
+  const high=Math.max(P.fc,cutoff,P.fwork);
   const fmin=10**Math.floor(Math.log10(low/100)),fmax=10**Math.ceil(Math.log10(high*20));
   const N=300;const fs=[];for(let i=0;i<N;i++)fs.push(fmin*Math.pow(fmax/fmin,i/(N-1)));
   const H0=c.H0;const mag=[],magT=[],ph=[],phT=[],gd=[],gdT=[],lp=[];
@@ -661,76 +813,397 @@ function renderPlots(c){
   plotLog($('cLoop'),{title:'Петлевое усиление |T| = |A·β|',unit:'дБ',fmin,fmax,ymin:-20,ymax:140,ystep:20,marks,series:[{pts:lp,color:css('--ch4')}]});
 }
 
-// ---------- осциллограммы ----------
-function synth(kind,c,f,A,Voff,per,Np){
-  const {kin,vout0}=S.B;
-  const T=per/f;const ts=[];for(let i=0;i<Np;i++)ts.push(i/(Np-1)*T);
-  const vin=ts.map(t=>{const ph=((t*f)%1+1)%1;if(kind==='sin')return Voff+A*Math.sin(2*Math.PI*ph);
-    if(kind==='sq')return Voff+(ph<0.5?A:-A);
-    // треугольник синфазный с синусом: 0→A при ph=0.25
-    let v=ph<0.25?4*ph:ph<0.75?2-4*ph:4*ph-4;return Voff+A*v;});
-  // гармоники
-  const harm=[];
-  if(kind==='sin')harm.push([1,A]);
-  else{const nmax=Math.min(6000,Math.max(50,Math.floor(30*P.fc/f)));
-    for(let n=1;n<=nmax;n+=2){if(kind==='sq')harm.push([n,4*A/(Math.PI*n)]);else harm.push([n,8*A/(Math.PI*Math.PI*n*n)*((((n-1)/2)%2)?-1:1)]);}}
-  const Hs=harm.map(([n,b])=>{const h=Hreal(n*f,c).H;return [n,b,h];});
-  const dcOut=vout0+kin*Voff;
-  const out=new Float64Array(Np);
-  for(let i=0;i<Np;i++){const w=2*Math.PI*f*ts[i];let acc=0;
-    for(const [n,b,h] of Hs){const a=n*w;acc+=b*(h.re*Math.sin(a)+h.im*Math.cos(a));}
-    out[i]=Math.min(P.voh,Math.max(P.vol,dcOut+acc));}
-  const ideal=vin.map(v=>vout0+kin*v);
-  return {ts,vin,out,ideal,T};}
-function drawScope(cv,d,info){
-  const frame=prep(cv);if(!frame)return;
-  const {g,W,H}=frame;const m={l:46,r:12,t:10,b:36};const pw=W-m.l-m.r;const gap=18;const ph=(H-m.t-m.b-gap)/2;
-  g.font='11px system-ui,Arial';
-  const panes=[{y0:m.t,lo:-Math.max(Math.abs(P.vinmin),Math.abs(P.vinmax),Math.abs(+$('sa').value)+Math.abs(+$('so').value)),label:'CH1 Vвх, В'},{y0:m.t+ph+gap,lo:0,hi:P.vcc,label:'CH2 Vвых, В'}];
-  panes[0].hi=-panes[0].lo;
-  const X=t=>m.l+t/d.T*pw;
-  panes.forEach((p,k)=>{
-    const Y=v=>p.y0+(p.hi-v)/(p.hi-p.lo)*ph;p.Y=Y;
-    g.strokeStyle=css('--grid');g.lineWidth=1;
-    for(let i=0;i<=10;i++){g.beginPath();g.moveTo(m.l+i*pw/10,p.y0);g.lineTo(m.l+i*pw/10,p.y0+ph);g.stroke();}
-    for(let i=0;i<=8;i++){g.strokeStyle=i===4?css('--grid2'):css('--grid');g.beginPath();g.moveTo(m.l,p.y0+i*ph/8);g.lineTo(m.l+pw,p.y0+i*ph/8);g.stroke();}
-    g.strokeStyle=css('--border');g.strokeRect(m.l,p.y0,pw,ph);
-    const ticks=ph>=56?4:2;
-    g.fillStyle=css('--muted');for(let i=0;i<=ticks;i++){const v=p.hi-(p.hi-p.lo)*i/ticks;g.fillText(fx(v,Math.abs(p.hi)>=10?0:2),4,p.y0+i*ph/ticks+4);}
-  });
-  const line=(arr,Y,color,dash,w)=>{g.strokeStyle=color;g.lineWidth=w||1.8;g.setLineDash(dash||[]);g.beginPath();arr.forEach((v,i)=>{const x=X(d.ts[i]),y=Y(v);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();g.setLineDash([]);};
-  g.save();g.beginPath();g.rect(m.l,m.t,pw,H-m.t-m.b);g.clip();
-  line(d.vin,panes[0].Y,css('--ch1'));
-  const Y2=panes[1].Y;g.strokeStyle=css('--bad');g.setLineDash([4,4]);g.lineWidth=1;[P.vol,P.voh].forEach(v=>{g.beginPath();g.moveTo(m.l,Y2(v));g.lineTo(m.l+pw,Y2(v));g.stroke();});g.setLineDash([]);
-  line(d.ideal.map(v=>Math.max(-1,Math.min(P.vcc+1,v))),Y2,css('--ch3'),[5,4],1.3);
-  line(Array.from(d.out),Y2,css('--ch2'),null,2);
-  g.restore();
-  panes.forEach((p,k)=>{const w=g.measureText(p.label).width+8;g.fillStyle=css('--surface');g.globalAlpha=.85;g.fillRect(m.l+1,p.y0+1,w,16);g.globalAlpha=1;g.fillStyle=k?css('--ch2'):css('--ch1');g.fillText(p.label,m.l+4,p.y0+12);});
-  g.fillStyle=css('--muted');const tdiv=d.T/10;const tu=tdiv>=1e-3?[1e3,'мс']:tdiv>=1e-6?[1e6,'мкс']:[1e9,'нс'];
-  g.fillText(`Развёртка ${num(tdiv*tu[0],3)} ${tu[1]}/дел`,m.l,H-6);
-  g.fillText(`CH1 ${num((panes[0].hi-panes[0].lo)/8,3)} В/дел · CH2 ${num(P.vcc/8,3)} В/дел`,m.l,H-21,pw);
-  info.textContent=`Vвых: ${fx(Math.min(...d.out),3)}…${fx(Math.max(...d.out),3)} В; по DC: ${fx(Math.min(...d.ideal),3)}…${fx(Math.max(...d.ideal),3)} В`;
+// ---------- временная модель ----------
+function protectionCurrents(vn,vb){
+  let tvs=0;
+  if(P.tvsBr){
+    // Опорные точки Littelfuse: 1 нА при 3,3 В, 1 мА при VBR, 7,5 В при 1 А.
+    if(vn<0)tvs=Math.min(0,vn+0.55)/15;
+    else if(vn<=3.3)tvs=1e-9*vn/3.3;
+    else if(vn<=P.tvsBr)tvs=1e-9*1e6**((vn-3.3)/(P.tvsBr-3.3));
+    else if(vn<=7.5)tvs=1e-3+0.999*(vn-P.tvsBr)/(7.5-P.tvsBr);
+    else tvs=1+1.5*(vn-7.5);
+  }
+  const rail=(Math.min(0,vn+0.55)+Math.max(0,vn-P.vcc-0.55))/10;
+  const diff=vn-vb;
+  const differential=(Math.min(0,diff+0.65)+Math.max(0,diff-0.65))/35;
+  return {tvs,rail,differential};
 }
-function renderScopes(c){if(!c||!graphsPanel.getClientRects().length)return;
-  const f=Math.max(0.01,val('sf'))*1e3,A=val('sa'),o=val('so'),per=Math.min(10,Math.max(1,Math.round(val('sp'))));
-  [['tri','sTri','iTri'],['sq','sSq','iSq'],['sin','sSin','iSin']].forEach(([k,id,ii])=>drawScope($(id),synth(k,c,f,A,o,per,900),$(ii)));}
+function solveNode(residual,guess,span){
+  let lo=-span,hi=span,v=clamp(guess,lo,hi);
+  for(let i=0;i<42;i++){
+    const error=residual(v);
+    if(Math.abs(error)<1e-11)return v;
+    if(error>0)hi=v;else lo=v;
+    const delta=1e-6*Math.max(1,Math.abs(v));
+    const slope=(residual(v+delta)-error)/delta;
+    const next=v-error/slope;
+    v=next>lo&&next<hi?next:(lo+hi)/2;
+  }
+  return v;
+}
+function transientCircuit(c,vb){
+  const g1=1/c.R1,g2=1/c.R2,g3=1/c.R3,ga=g1+g2+g3;
+  const ct=c.C2+P.cpar,feedback=c.C2/ct;
+  const wt=2*Math.PI*P.gbw*1e6,wp=wt/P.A0,sr=P.sr*1e6;
+  const gamma=1-1/Math.SQRT2, extrapolate=(1-gamma)/gamma;
+  function equilibrium(vin){
+    const vout=vn=>clamp(P.A0*(vb-vn),P.vol,P.voh);
+    const va=vn=>(g1*vin+g2*vout(vn)+g3*vn)/ga;
+    const residual=vn=>{
+      const {tvs,rail,differential}=protectionCurrents(vn,vb);
+      return vn-va(vn)+(tvs+rail+differential)/g3;
+    };
+    const vn=solveNode(residual,vb,Math.abs(vin)+4*P.vcc+4);
+    return [va(vn),vn,vout(vn)];
+  }
+  function stage(base,h,vin){
+    const [ba,bn,bo]=base;
+    const ao=(ba+h*g1*vin/c.C1)/(1+h*ga/c.C1);
+    const aN=h*g3/(c.C1+h*ga),aO=h*g2/(c.C1+h*ga);
+    const vout=vn=>clamp(clamp((bo+h*wt*(vb-vn))/(1+h*wp),bo-h*sr,bo+h*sr),P.vol,P.voh);
+    const residual=vn=>{
+      const vo=vout(vn);
+      const va=ao+aN*vn+aO*vo;
+      const {tvs,rail,differential}=protectionCurrents(vn,vb);
+      return vn-bn-feedback*(vo-bo)-h/ct*(g3*(va-vn)-tvs-rail-differential);
+    };
+    const span=Math.abs(vin)+Math.abs(ba)+Math.abs(bn)+Math.abs(bo)+4*P.vcc+4;
+    const vn=solveNode(residual,bn,span),vo=vout(vn);
+    return [ao+aN*vn+aO*vo,vn,vo];
+  }
+  // L-устойчивый двухстадийный SDIRK2. Связь через C2 входит в обе неявные стадии.
+  function step(state,t,h,source){
+    const first=stage(state,gamma*h,source(t+gamma*h));
+    const base=state.map((v,i)=>v+extrapolate*(first[i]-v));
+    return stage(base,gamma*h,source(t+h));
+  }
+  return {equilibrium,step};
+}
+function simulate(kind,c,f,amplitude,offset,periods,recovery){
+  const period=1/f,T=period*Math.max(recovery?2:1,periods);
+  const until=recovery?period:T;
+  const {equilibrium,step}=transientCircuit(c,S.B.vbAct);
+  const rest=equilibrium(offset);
+  const wave=t=>{
+    const phase=(t/period)%1;
+    if(kind==='sin')return offset+amplitude*Math.sin(2*Math.PI*phase);
+    return offset+amplitude*(phase<0.25?4*phase:phase<0.75?2-4*phase:4*phase-4);
+  };
+  const spans=[];
+  if(kind==='sq'){
+    for(let n=0;n<Math.round(2*until/period);n++){
+      const value=offset+(n%2?-amplitude:amplitude);
+      spans.push([(n+1)*period/2,()=>value]);
+    }
+  }else if(kind==='tri'){
+    for(let n=1;n<Math.round(4*until/period);n+=2)spans.push([n*period/4,wave]);
+    spans.push([until,wave]);
+  }else spans.push([until,wave]);
+  if(recovery)spans.push([T,()=>offset]);
+
+  const samples=[];
+  let state=rest,t=0,attempts=0,incomplete=false;
+  const hMax=T/640;
+  const hMin=Math.min(hMax,Math.max(1e-15,period*1e-12));
+  const tolerance=2e-4;
+  let h=Math.min(hMax,1/(2*Math.PI*P.gbw*1e6));
+  let peakTvs=0,peakRail=0,peakDiff=0,minN=Infinity,maxN=-Infinity;
+  let minOut=Infinity,maxOut=-Infinity,saturation=0,recoveryTime=null;
+  const within=state=>Math.abs(state[2]-rest[2])<=0.01*(P.voh-P.vol)&&Math.abs(state[1]-rest[1])<=0.02;
+  function sample(source){
+    const [,vn,vo]=state;
+    samples.push({t,vin:source(t),vn,vo});
+    const currents=protectionCurrents(vn,S.B.vbAct);
+    peakTvs=Math.max(peakTvs,Math.abs(currents.tvs));
+    peakRail=Math.max(peakRail,Math.abs(currents.rail));
+    peakDiff=Math.max(peakDiff,Math.abs(currents.differential));
+    minN=Math.min(minN,vn);maxN=Math.max(maxN,vn);
+    minOut=Math.min(minOut,vo);maxOut=Math.max(maxOut,vo);
+    if(recovery&&t>=until){
+      if(!within(state))recoveryTime=null;
+      else if(recoveryTime===null)recoveryTime=t-until;
+    }
+  }
+  function atRail(vo){return vo<=P.vol+1e-6||vo>=P.voh-1e-6;}
+  for(const [end,source] of spans){
+    sample(source);
+    h=Math.min(h,hMax/4);
+    while(end-t>T*1e-14){
+      if(++attempts>24000){incomplete=true;break;}
+      const dt=Math.min(h,end-t);
+      const full=step(state,t,dt,source);
+      const half=step(state,t,dt/2,source);
+      const next=step(half,t+dt/2,dt/2,source);
+      const error=Math.max(...next.map((v,i)=>Math.abs(v-full[i])/(tolerance*(1+Math.abs(v)))));
+      if(!Number.isFinite(error)||(error>1&&dt<=hMin)){incomplete=true;break;}
+      h=Math.max(hMin,Math.min(hMax,dt*clamp(0.9/Math.cbrt(Math.max(error,1e-4)),0.2,2)));
+      if(error>1)continue;
+      saturation+=dt*(Number(atRail(state[2]))+2*Number(atRail(half[2]))+Number(atRail(next[2])))/4;
+      state=half;t+=dt/2;sample(source);
+      state=next;t=Math.min(end,t+dt/2);sample(source);
+    }
+    if(incomplete)break;
+    t=end;
+  }
+  return {T,until,recovery,samples,incomplete,peakTvs,peakRail,peakDiff,minN,maxN,minOut,maxOut,saturation,recoveryTime,restSaturated:atRail(rest[2])};
+}
+
+function drawScope(cv,d,info,showMinus){
+  const frame=prep(cv);if(!frame)return;
+  const {g,W,H}=frame;
+  const m={l:44,r:8,t:7,b:19},gap=13;
+  const pw=W-m.l-m.r,ph=(H-m.t-m.b-gap)/2;
+  const inputExtent=Math.max(0.001,...d.samples.map(({vin})=>Math.abs(vin)));
+  const limits=showMinus?[0,P.vcc]:[P.vol,P.voh];
+  const nLo=Math.min(0,d.minN),nHi=Math.max(P.vcc,d.maxN);
+  const panes=[
+    {y:m.t,lo:-inputExtent,hi:inputExtent,label:'CH1 · Vвх',key:'vin',color:css('--ch1')},
+    {y:m.t+ph+gap,lo:showMinus?nLo:0,hi:showMinus?nHi:P.vcc,
+      label:showMinus?'CH2 · IN−':'CH2 · Vвых',key:showMinus?'vn':'vo',color:css('--ch2')}
+  ];
+  const X=t=>m.l+t/d.T*pw;
+  g.font='11px system-ui,Arial';
+  panes.forEach((p,k)=>{
+    const Y=v=>p.y+(p.hi-v)/(p.hi-p.lo)*ph;
+    g.strokeStyle=css('--grid');g.lineWidth=1;
+    for(let i=0;i<=10;i++){g.beginPath();g.moveTo(m.l+i*pw/10,p.y);g.lineTo(m.l+i*pw/10,p.y+ph);g.stroke();}
+    const divisions=ph>=52?4:2;
+    for(let i=0;i<=divisions;i++){
+      const y=p.y+i*ph/divisions;
+      g.beginPath();g.moveTo(m.l,y);g.lineTo(m.l+pw,y);g.stroke();
+      g.fillStyle=css('--muted');g.fillText(fx(p.hi-(p.hi-p.lo)*i/divisions,Math.abs(p.hi)>=10?0:2),3,y+4);
+    }
+    g.save();g.beginPath();g.rect(m.l,p.y,pw,ph);g.clip();
+    if(k||d.recovery){
+      g.strokeStyle=css('--bad');g.setLineDash([4,4]);
+      if(k)for(const v of limits){g.beginPath();g.moveTo(m.l,Y(v));g.lineTo(m.l+pw,Y(v));g.stroke();}
+      if(d.recovery){g.beginPath();g.moveTo(X(d.until),p.y);g.lineTo(X(d.until),p.y+ph);g.stroke();}
+      g.setLineDash([]);
+    }
+    g.strokeStyle=p.color;g.lineWidth=1.7;g.beginPath();
+    d.samples.forEach((s,i)=>{if(i)g.lineTo(X(s.t),Y(s[p.key]));else g.moveTo(X(s.t),Y(s[p.key]));});
+    g.stroke();g.restore();
+    g.strokeStyle=css('--border');g.strokeRect(m.l,p.y,pw,ph);
+    g.fillStyle=css('--surface');g.globalAlpha=.85;g.fillRect(m.l+1,p.y+1,g.measureText(p.label).width+6,14);g.globalAlpha=1;
+    g.fillStyle=p.color;g.fillText(p.label,m.l+3,p.y+11);
+  });
+  const tdiv=d.T/10;
+  g.fillStyle=css('--muted');
+  g.fillText(`${fmtTime(tdiv)}/дел · ${num((panes[0].hi-panes[0].lo)/(ph>=52?4:2),3)} / ${num((panes[1].hi-panes[1].lo)/(ph>=52?4:2),3)} В/дел`,m.l,H-4,pw);
+  const summary=`IN− ${fx(d.minN,3)}…${fx(d.maxN,3)} В · Vвых ${fx(d.minOut,3)}…${fx(d.maxOut,3)} В`;
+  const currents=`TVS ${fmtCurrent(d.peakTvs)} · ОУ: шины ${fmtCurrent(d.peakRail)}, диф. ${fmtCurrent(d.peakDiff)}`;
+  const saturation=d.saturation/d.T*100;
+  let recovery=`на ограничении ${fx(saturation,1)} %`;
+  if(d.incomplete)recovery='расчёт прерван';
+  else if(d.recovery){
+    if(d.restSaturated)recovery='выход остаётся на ограничении при DC';
+    else recovery=d.recoveryTime===null?'уровни не восстановились за окно':`восст. ${fmtTime(d.recoveryTime)}`;
+  }
+  info.textContent=`${summary} · ${recovery}`;
+  info.title=currents;
+}
+function fmtTime(t){
+  if(t===0)return '0 нс';
+  return t>=1e-3?num(t*1e3,3)+' мс':t>=1e-6?num(t*1e6,3)+' мкс':num(t*1e9,3)+' нс';
+}
+function fmtCurrent(i){
+  return i>=1e-3?num(i*1e3,3)+' мА':i>=1e-6?num(i*1e6,3)+' мкА':num(i*1e9,3)+' нА';
+}
+
+const scopePlots=[['tri','sTri','iTri'],['sq','sSq','iSq'],['sin','sSin','iSin']];
+let scopeCache=null;
+function renderScopes(c){
+  if(!c||!graphsPanel.getClientRects().length)return;
+  const f=val('sf')*1000,amp=val('sa'),offset=val('so'),periods=val('sp');
+  if(!(f>=10&&f<=250000&&amp>=0&&amp<=10000&&Math.abs(offset)<=10000&&Number.isInteger(periods)&&periods>=1&&periods<=10)){
+    $('scopeStatus').textContent='Проверьте частоту, амплитуду, смещение и число периодов.';
+    for(const [,id,info] of scopePlots){clearCanvas($(id));$(info).textContent='';$(info).title='';}
+    return;
+  }
+  const recovery=$('scopeRecovery').checked;
+  const key=[f,amp,offset,periods,recovery];
+  if(!scopeCache||scopeCache.c!==c||key.some((v,i)=>scopeCache.key[i]!==v)){
+    scopeCache={c,key,data:scopePlots.map(([kind])=>simulate(kind,c,f,amp,offset,periods,recovery))};
+  }
+  const showMinus=$('scopeNode').value==='minus';
+  scopePlots.forEach(([,id,info],i)=>drawScope($(id),scopeCache.data[i],$(info),showMinus));
+  const data=scopeCache.data;
+  const peak=id=>Math.max(...data.map(d=>d[id]));
+  const minIn=Math.min(...data.map(d=>d.minN)),maxIn=peak('maxN');
+  const tvs=peak('peakTvs'),rail=peak('peakRail'),diff=peak('peakDiff');
+  const over=minIn<-0.5||maxIn>P.vcc+0.5||Math.max(S.B.vbAct-minIn,maxIn-S.B.vbAct)>1||Math.max(rail,diff)>0.01;
+  let label='';
+  if(data.some(d=>d.incomplete))label='Расчёт прерван. ';
+  else if(over)label='Абсолютные пределы входа ОУ превышены. ';
+  else if(minIn<0||maxIn>P.vcc)label='IN− выходит за шины. ';
+  $('scopeStatus').textContent=label+`Пики: TVS ${fmtCurrent(tvs)} · ОУ (шины / диф.) ${fmtCurrent(rail)} / ${fmtCurrent(diff)}`;
+}
 
 const graphsPanel=$('graphsPanel');
 const canvases=graphsPanel.querySelectorAll('canvas');
+function clearCanvas(canvas){
+  const g=canvas.getContext('2d');
+  g.resetTransform();
+  g.clearRect(0,0,canvas.width,canvas.height);
+}
 function renderGraphs(){
   if(!graphsPanel.getClientRects().length)return;
   if(S.chosen){
     renderPlots(S.chosen);
     renderScopes(S.chosen);
   }else{
-    for(const canvas of canvases){
-      const g=canvas.getContext('2d');
-      g.resetTransform();
-      g.clearRect(0,0,canvas.width,canvas.height);
-    }
-    for(const id of ['iTri','iSq','iSin'])$(id).textContent='';
+    for(const canvas of canvases)clearCanvas(canvas);
+    for(const id of ['iTri','iSq','iSin','scopeStatus']){$(id).textContent='';$(id).title='';}
   }
 }
+
+// ---------- пресеты и проект ----------
+const presetKey='opa863.nominals.v1',projectKey='opa863.project.v1';
+const sameNominals=(a,b)=>a&&b&&Object.keys(NOMINAL_IDS).every(key=>a[key]===b[key]);
+const defaultSlots=()=>[{...BOARD},null,null,null,null,null];
+function readStore(key){
+  try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
+}
+function writeStore(key,value){
+  try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}
+}
+function validSlots(slots){return Array.isArray(slots)&&slots.length===6&&slots.every(n=>n===null||validNominals(n));}
+const storedSlots=readStore(presetKey);
+let slots=validSlots(storedSlots)?storedSlots:defaultSlots();
+const presetButtons=[...$('presets').querySelectorAll('button')];
+function writeManual(n){
+  for(const [key,id] of Object.entries(NOMINAL_IDS))$(id).value=key[0]==='C'?Number((n[key]*1e12).toPrecision(12)):n[key];
+}
+function updateNominalUI(){
+  const auto=S.nominalMode==='auto',manual=S.nominalMode==='manual';
+  for(const button of presetButtons){
+    const i=Number(button.dataset.slot),n=slots[i];
+    const fromBoard=sameNominals(n,BOARD);
+    const name=n?`${i+1}${fromBoard?' · схема':''}`:`${i+1} · пусто`;
+    button.textContent=name;
+    button.disabled=!n;
+    button.title=n?`R1 ${fmtR(n.R1)} · R2 ${fmtR(n.R2)} · R3 ${fmtR(n.R3)} · C1 ${fmtC(n.C1)} · C2 ${fmtC(n.C2)}`:'Свободный слот';
+    button.setAttribute('aria-pressed',S.nominalMode==='preset'&&S.slot===i);
+  }
+  $('lockNominals').textContent=auto?'Зафиксировать номиналы':S.nominalMode==='fixed'?'Снять фиксацию':'К автоподбору';
+  $('lockNominals').disabled=auto&&!S.chosen;
+  $('lockNominals').setAttribute('aria-pressed',!auto);
+  $('manualMode').setAttribute('aria-pressed',manual);
+  $('manualFields').hidden=!manual;
+  $('storeNominals').disabled=!S.chosen;
+  for(const id of ['r1','cmin','cmax','r3min','r3max'])$(id).disabled=!auto;
+  for(const b of $('gainSeg').children)b.disabled=!auto;
+  $('gain').disabled=!auto||S.gmode==='auto';
+  $('gainRange').disabled=$('gain').disabled;
+  const c=S.chosen;
+  const mode=auto?'Автоподбор':manual?'Ручные номиналы':S.nominalMode==='preset'?`Слот ${S.slot+1} · фиксировано`:'Номиналы зафиксированы';
+  $('nominalState').textContent=c
+    ? `${mode} · R1 ${fmtR(c.R1)} / R2 ${fmtR(c.R2)} / R3 ${fmtR(c.R3)} · C1 ${fmtC(c.C1)} / C2 ${fmtC(c.C2)}`
+    : mode;
+}
+function activateNominalMode(mode,nominals=null,slot=null){
+  S.nominalMode=mode;
+  S.fixed=nominals&&onlyNominals(nominals);
+  S.slot=slot;
+  computeAll();
+}
+$('presets').addEventListener('click',e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  const i=Number(button.dataset.slot);
+  if(slots[i])activateNominalMode('preset',slots[i],i);
+});
+$('lockNominals').addEventListener('click',()=>{
+  flushCalculation();
+  if(S.nominalMode!=='auto')activateNominalMode('auto');
+  else if(S.chosen)activateNominalMode('fixed',S.chosen);
+});
+$('manualMode').addEventListener('click',()=>activateNominalMode('manual'));
+$('storeNominals').addEventListener('click',()=>{
+  flushCalculation();
+  if(!S.chosen)return;
+  const i=Number($('saveSlot').value);
+  slots[i]=onlyNominals(S.chosen);
+  const stored=writeStore(presetKey,slots);
+  updateNominalUI();
+  $('nominalState').textContent+=stored?` · Записано в слот ${i+1}`:` · Записано в слот ${i+1} до закрытия страницы`;
+});
+for(const id of Object.values(NOMINAL_IDS))$(id).addEventListener('input',()=>queueCalculation());
+
+const projectFields=['fc','fsf','qt','fwork','vinmin','vinmax','r1','gain','vcc','hr','vout0','vbman',
+  'cmin','cmax','r3min','r3max','opPart','gbw','aol','cpar','tolr','tolc','sr','tvsEnabled','tvsBr',
+  'sf','sa','so','sp','scopeNode','scopeRecovery',...Object.values(NOMINAL_IDS)];
+function captureProject(){
+  flushCalculation();
+  const settings=Object.fromEntries(projectFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]));
+  return {version:1,settings,slots,mode:S.nominalMode,fixed:S.fixed,slot:S.slot,
+    type:S.type,gmode:S.gmode,bmode:S.bmode,selection:S.chosen?onlyNominals(S.chosen):null,
+    theme:document.documentElement.dataset.theme};
+}
+function validProject(p){
+  if(!(p?.version===1&&p.settings&&validSlots(p.slots)&&['auto','fixed','preset','manual'].includes(p.mode)&&
+    ['bessel','lp005','custom'].includes(p.type)&&['auto','man'].includes(p.gmode)&&
+    ['auto','man','ref'].includes(p.bmode)&&['light','dark'].includes(p.theme)))return false;
+  if((p.mode==='fixed'||p.mode==='preset')&&!validNominals(p.fixed))return false;
+  if(p.mode==='preset'&&!(Number.isInteger(p.slot)&&p.slot>=0&&p.slot<6&&sameNominals(p.fixed,p.slots[p.slot])))return false;
+  return projectFields.every(id=>{
+    const v=p.settings[id],el=$(id);
+    if(el.type==='checkbox')return typeof v==='boolean';
+    if(el.tagName==='SELECT')return [...el.options].some(option=>option.value===v);
+    return typeof v==='string'&&v.length<=40&&(v===''||Number.isFinite(Number(v)));
+  });
+}
+function restoreProject(project){
+  if(!validProject(project))return false;
+  clearTimeout(calcTimer);
+  calcTimer=null;reselectPending=false;
+  for(const id of projectFields){
+    const el=$(id);
+    if(el.type==='checkbox')el.checked=project.settings[id];
+    else el.value=project.settings[id];
+  }
+  slots=project.slots;
+  writeStore(presetKey,slots);
+  S.type=project.type;S.gmode=project.gmode;S.bmode=project.bmode;
+  setTheme(project.theme);
+  updVis();syncGainRange();syncScopeRange();
+  $('vbRange').value=Math.round(val('vbman')*1000);
+  activateNominalMode(project.mode,project.fixed,project.slot);
+  if(project.mode==='auto'){
+    const selected=S.cands.findIndex(c=>sameNominals(c,project.selection));
+    if(selected>0){S.sel=selected;computeAll(false);}
+  }
+  return true;
+}
+$('saveProject').addEventListener('click',()=>{
+  $('projectStatus').textContent=writeStore(projectKey,captureProject())
+    ? 'Проект сохранён в этом браузере.' : 'Память браузера недоступна. Можно скачать JSON.';
+});
+$('loadProject').addEventListener('click',()=>{
+  $('projectStatus').textContent=restoreProject(readStore(projectKey))
+    ? 'Проект восстановлен.' : 'Сохранённый проект не найден или имеет другой формат.';
+});
+function downloadText(contents,type,filename){
+  const url=URL.createObjectURL(new Blob([contents],{type}));
+  const a=document.createElement('a');
+  a.href=url;a.download=filename;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('exportProject').addEventListener('click',()=>{
+  downloadText(JSON.stringify(captureProject(),null,2),'application/json','MFB_OPA863_project.json');
+});
+$('importProject').addEventListener('click',()=>$('projectFile').click());
+$('projectFile').addEventListener('change',async e=>{
+  const [file]=e.target.files;
+  if(!file)return;
+  try{
+    if(file.size>128000||!restoreProject(JSON.parse(await file.text())))throw new Error('format');
+    $('projectStatus').textContent='Проект загружен из JSON.';
+  }catch{
+    $('projectStatus').textContent='Файл не загружен. Проверьте формат JSON проекта.';
+  }finally{e.target.value='';}
+});
 
 // ---------- связи UI ----------
 function showGraphs(show){
@@ -744,23 +1217,32 @@ $('resultsView').addEventListener('click',()=>showGraphs(false));
 function seg(id,key,cb){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$(id).children].forEach(x=>x.classList.toggle('on',x===b));S[key]=b.dataset.v;cb&&cb();});}
 function updVis(){const cu=S.type==='custom';$('fsf').disabled=!cu;$('qt').disabled=!cu;
   if(!cu){$('fsf').value=PROTO[S.type].k;$('qt').value=PROTO[S.type].q;}
-  $('gain').disabled=S.gmode==='auto';$('gainRange').disabled=S.gmode==='auto';
+  for(const [id,key] of [['typeSeg','type'],['gainSeg','gmode'],['biasSeg','bmode']]){
+    for(const button of $(id).children)button.classList.toggle('on',button.dataset.v===S[key]);
+  }
   $('rowV0').style.opacity=S.bmode==='auto'?1:.45;$('vout0').disabled=S.bmode!=='auto';
-  $('vbman').disabled=S.bmode==='auto';$('vbRange').disabled=S.bmode==='auto';}
+  $('rowVb').hidden=S.bmode==='auto';$('vbRange').hidden=S.bmode==='auto';
+  $('vbLabel').textContent=S.bmode==='ref'?'Vb с буфера, В':'Vb для подбора делителя, В';
+  $('vbman').disabled=S.bmode==='auto';
+  $('tvsBr').disabled=!$('tvsEnabled').checked;
+}
 seg('typeSeg','type',()=>{updVis();computeAll();});
 seg('gainSeg','gmode',()=>{updVis();computeAll();});
 seg('biasSeg','bmode',()=>{updVis();computeAll();});
 // логарифмический слайдер G 0,02…20
 function syncGainRange(){const g=val('gain');if(g>0)$('gainRange').value=Math.round(Math.log(g/0.02)/Math.log(1000)*1000);}
 let calcTimer,scopeTimer,reselectPending=false;
+function flushCalculation(){
+  if(calcTimer===null||calcTimer===undefined)return;
+  clearTimeout(calcTimer);calcTimer=null;
+  const shouldReselect=reselectPending;
+  reselectPending=false;
+  computeAll(shouldReselect);
+}
 function queueCalculation(reselect=true){
   reselectPending ||= reselect;
   clearTimeout(calcTimer);
-  calcTimer=setTimeout(()=>{
-    const shouldReselect=reselectPending;
-    reselectPending=false;
-    computeAll(shouldReselect);
-  },180);
+  calcTimer=setTimeout(flushCalculation,180);
 }
 function queueScopes(){clearTimeout(scopeTimer);scopeTimer=setTimeout(()=>renderScopes(S.chosen),90);}
 $('gainRange').addEventListener('input',()=>{const g=0.02*Math.pow(1000,$('gainRange').value/1000);$('gain').value=g.toFixed(4);queueCalculation();});
@@ -772,11 +1254,18 @@ $('sfRange').addEventListener('input',()=>{
   $('sf').value=String(Number(f.toPrecision(5)));
   queueScopes();
 });
-const full=['fc','fsf','qt','fwork','vinmin','vinmax','r1','gain','vcc','hr','vout0','cmin','cmax','r3min','r3max','gbw','aol','cpar','tolr','tolc','sr'];
+const full=['fc','fsf','qt','fwork','vinmin','vinmax','r1','gain','vcc','hr','vout0','cmin','cmax','r3min','r3max','gbw','aol','cpar','tolr','tolc','sr','tvsBr'];
 full.forEach(id=>$(id).addEventListener('input',()=>{if(id==='gain')syncGainRange();queueCalculation(!['tolr','tolc','sr'].includes(id));}));
+$('tvsEnabled').addEventListener('change',()=>{updVis();computeAll();});
+$('opPart').addEventListener('change',()=>computeAll(false));
 $('vbman').addEventListener('input',()=>{$('vbRange').value=Math.round(val('vbman')*1000);queueCalculation();});
 ['sf','sa','so','sp'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='sf')syncScopeRange();queueScopes();}));
-$('themeBtn').addEventListener('click',()=>{const d=document.documentElement;const dark=d.dataset.theme!=='dark';d.dataset.theme=dark?'dark':'light';$('themeBtn').textContent=dark?'Светлая тема':'Тёмная тема';renderGraphs();});
+for(const id of ['scopeNode','scopeRecovery'])$(id).addEventListener('change',()=>renderScopes(S.chosen));
+function setTheme(theme){
+  document.documentElement.dataset.theme=theme;
+  $('themeBtn').textContent=theme==='dark'?'Светлая тема':'Тёмная тема';
+}
+$('themeBtn').addEventListener('click',()=>{setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');renderGraphs();});
 $('printBtn').addEventListener('click',()=>window.print());
 $('csvBtn').addEventListener('click',()=>{
   const q=s=>{s=String(s);return /[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
@@ -791,7 +1280,7 @@ $('csvBtn').addEventListener('click',()=>{
   rows.push(['|Kу| на рабочей частоте, дБ',db(cabs(Hreal(P.fwork,c).H)).toFixed(3).replace('.',',')]);
   rows.push(['Vb, В',S.B.vbAct.toFixed(4).replace('.',',')]);rows.push(['Vвых(0), В',S.B.vout0.toFixed(4).replace('.',',')]);
   const csv='\uFEFF'+rows.map(r=>r.map(q).join(';')).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='MFB_OPA863_BOM.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+  downloadText(csv,'text/csv;charset=utf-8','MFB_OPA863_BOM.csv');});
 let graphFrame;
 function scheduleGraphs(){
   cancelAnimationFrame(graphFrame);
@@ -802,7 +1291,7 @@ for(const canvas of canvases)graphResize.observe(canvas);
 window.addEventListener('resize',scheduleGraphs);
 window.addEventListener('beforeprint',renderGraphs);
 window.addEventListener('afterprint',scheduleGraphs);
-updVis();syncGainRange();syncScopeRange();computeAll();
+writeManual(BOARD);updVis();syncGainRange();syncScopeRange();computeAll();
 </script>
 </body>
 </html>
