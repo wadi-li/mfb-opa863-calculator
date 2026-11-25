@@ -26,7 +26,7 @@ button{font:inherit;background:var(--surface2);color:var(--text);border:1px soli
 button:hover{border-color:var(--accent)}
 button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
 [data-theme=dark] button.primary{color:#10282b}
-main{display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;padding:18px 22px;max-width:1600px;margin:0 auto}
+main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;padding:12px 16px;max-width:1920px;margin:0 auto}
 @media (max-width:980px){main{grid-template-columns:minmax(0,1fr);padding:12px}header{flex-wrap:wrap;padding:12px}}
 section,aside{min-width:0}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:16px}
@@ -60,21 +60,60 @@ tbody.pick tr:hover td{background:var(--surface2)}
 .msg.bad{background:var(--bad-bg);color:var(--bad)}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 @media (max-width:1250px){.grid2{grid-template-columns:minmax(0,1fr)}}
-canvas{width:100%;display:block;background:var(--surface);border-radius:6px}
+.chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chart-grid canvas,.scope canvas{display:block;width:100%;height:220px;background:var(--surface);border-radius:6px}
+.scope canvas{height:260px}
+.view-switch{display:flex;gap:6px;margin-bottom:8px}
+.view-switch button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:650}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin:4px 0 6px}
 .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
 .legend i.dash{background:none!important;border-top:2px dashed}
-.scopectl{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:10px}
-.scopectl .f{grid-template-columns:auto 110px;margin:0}
-.scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-@media (max-width:1300px){.scopes{grid-template-columns:minmax(0,1fr)}}
+.scopectl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:6px}
+.scopectl .f{grid-template-columns:auto 76px;margin:0}
+#sfRange{width:120px}
+.scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.scope{min-width:0}
 .scope h3{margin:0 0 4px;color:var(--text);font-size:13px}
+.graph-card .note{margin:4px 0 0}
 .svgwrap{overflow-x:auto}
 .svgwrap svg{max-width:100%;height:auto;display:block;margin:0 auto}
 .note{color:var(--muted);font-size:12px}
 details summary{cursor:pointer;color:var(--accent);font-size:13px}
 .formula{font-family:var(--mono);font-size:12.5px;background:var(--surface2);padding:8px 10px;border-radius:6px;white-space:pre-wrap;line-height:1.55}
-@media print{header .hbtn,aside{display:none}main{display:block}.card{break-inside:avoid}}
+@media screen and (max-width:1179px){
+  .scopes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:700px){
+  .chart-grid,.scopes{grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (min-width:1180px) and (min-height:700px){
+  body{display:flex;flex-direction:column;height:100dvh}
+  header{position:static;padding:9px 16px}
+  main{flex:1;min-height:0;width:100%;padding-block:8px}
+  aside,#resultsPanel{overflow:auto}
+  aside .card{padding:8px 10px;margin-bottom:8px}
+  aside .card h2{margin-bottom:6px}
+  aside .f{margin:3px 0}
+  aside .seg{margin:3px 0 5px}
+  aside .seg button{padding-block:3px}
+  aside input[type=number]{padding-block:2px}
+  .workspace{display:flex;flex-direction:column;min-height:0}
+  .graphs:not([hidden]){flex:1;min-height:0;display:grid;grid-template-rows:minmax(260px,1fr) minmax(300px,1fr);gap:8px;overflow:auto}
+  .graph-card{display:grid;min-height:0;padding:8px 10px;margin:0}
+  .graph-card h2{margin-bottom:4px}
+  .frequency-card{grid-template-rows:auto auto minmax(0,1fr)}
+  .scope-card{grid-template-rows:auto auto auto minmax(0,1fr) auto}
+  .chart-grid{grid-template-rows:repeat(2,minmax(0,1fr))}
+  .scopes{grid-template-rows:minmax(0,1fr)}
+  .scope{display:grid;min-height:0;grid-template-rows:auto minmax(0,1fr) auto}
+  .chart-grid canvas,.scope canvas{height:100%;min-height:0}
+}
+@media print{
+  header .hbtn,aside,.view-switch{display:none}
+  header{position:static}
+  main,#graphsPanel,#resultsPanel{display:block}
+  .card{break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -130,8 +169,8 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
     <input id="vbRange" type="range" min="0" max="3300" value="79" aria-label="Смещение Vb">
   </div>
 
-  <div class="card">
-    <h2>Ограничения подбора</h2>
+  <details class="card">
+    <summary>Ограничения подбора, модель ОУ и допуски</summary>
     <div class="f"><label>Cmin, пФ</label><input id="cmin" type="number" value="10"></div>
     <div class="f"><label>Cmax, пФ</label><input id="cmax" type="number" value="10000"></div>
     <div class="f"><label>R3 мин, Ом</label><input id="r3min" type="number" value="100"></div>
@@ -144,10 +183,49 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
     <h3>Допуски (Монте-Карло)</h3>
     <div class="f"><label>Резисторы, ±%</label><input id="tolr" type="number" step="0.1" value="1"></div>
     <div class="f"><label>Конденсаторы, ±%<small>C0G/NP0</small></label><input id="tolc" type="number" step="0.5" value="5"></div>
-  </div>
+  </details>
 </aside>
 
-<section>
+<section class="workspace">
+  <nav class="view-switch" aria-label="Вид калькулятора">
+    <button id="graphsView" type="button" aria-controls="graphsPanel" aria-pressed="true">Графики</button>
+    <button id="resultsView" type="button" aria-controls="resultsPanel" aria-pressed="false">Результаты и схема</button>
+  </nav>
+  <section id="graphsPanel" class="graphs" aria-labelledby="graphsView">
+    <div class="card graph-card frequency-card">
+      <div>
+        <h2>Частотные характеристики</h2>
+        <p id="graphError" class="msg bad" role="status" hidden></p>
+      </div>
+      <div class="legend"><span><i style="background:var(--ch2)"></i>с OPA863 (E-номиналы)</span><span><i class="dash" style="border-color:var(--ch3)"></i>целевая (идеальная)</span><span><i style="background:var(--ch1)"></i>рабочая полоса / fc</span></div>
+      <div class="chart-grid">
+        <canvas id="cMag" aria-label="Амплитудно-частотная характеристика"></canvas>
+        <canvas id="cGd" aria-label="Групповая задержка"></canvas>
+        <canvas id="cPh" aria-label="Фазочастотная характеристика"></canvas>
+        <canvas id="cLoop" aria-label="Петлевое усиление"></canvas>
+      </div>
+    </div>
+
+    <div class="card graph-card scope-card">
+      <h2>Осциллограммы до и после фильтра</h2>
+      <div class="scopectl">
+        <div class="f"><label for="sf">Частота, кГц</label><input id="sf" type="number" step="1" value="100" min="0.01" max="250"></div>
+        <input id="sfRange" type="range" min="0" max="1000" value="826" aria-label="Частота сигнала">
+        <div class="f"><label for="sa">Амплитуда, В</label><input id="sa" type="number" step="0.1" value="30"></div>
+        <div class="f"><label for="so">Смещение, В</label><input id="so" type="number" step="0.1" value="0"></div>
+        <div class="f"><label for="sp">Периодов</label><input id="sp" type="number" min="1" max="10" value="2"></div>
+      </div>
+      <div class="legend"><span><i style="background:var(--ch1)"></i>CH1: вход Vвх (до фильтра)</span><span><i class="dash" style="border-color:var(--ch3)"></i>идеальный сдвиг уровня без фильтра</span><span><i style="background:var(--ch2)"></i>CH2: выход ОУ (после фильтра)</span><span><i class="dash" style="border-color:var(--bad)"></i>пределы выхода</span></div>
+      <div class="scopes">
+        <div class="scope"><h3>Треугольник</h3><canvas id="sTri" aria-label="Осциллограмма треугольника"></canvas><div class="note" id="iTri"></div></div>
+        <div class="scope"><h3>Меандр</h3><canvas id="sSq" aria-label="Осциллограмма меандра"></canvas><div class="note" id="iSq"></div></div>
+        <div class="scope"><h3>Синусоида</h3><canvas id="sSin" aria-label="Осциллограмма синусоиды"></canvas><div class="note" id="iSin"></div></div>
+      </div>
+      <p class="note">Установившийся периодический режим: сумма гармоник входного сигнала через реальную передаточную функцию каскада, затем ограничение по размаху выхода. Задержка фильтра видна как сдвиг выхода относительно пунктира.</p>
+    </div>
+  </section>
+
+  <section id="resultsPanel" aria-labelledby="resultsView" hidden>
   <div class="card">
     <h2>Результат подбора</h2>
     <div id="msgs"></div>
@@ -175,37 +253,6 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
   </div>
 
   <div class="card">
-    <h2>Частотные характеристики</h2>
-    <div class="legend"><span><i style="background:var(--ch2)"></i>с OPA863 (E-номиналы)</span><span><i class="dash" style="border-color:var(--ch3)"></i>целевая (идеальная)</span><span><i style="background:var(--ch1)"></i>рабочая полоса / fc</span></div>
-    <div class="grid2">
-      <div><canvas id="cMag" height="260"></canvas></div>
-      <div><canvas id="cGd" height="260"></canvas></div>
-    </div>
-    <div class="grid2" style="margin-top:12px">
-      <div><canvas id="cPh" height="220"></canvas></div>
-      <div><canvas id="cLoop" height="220"></canvas></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Осциллограммы до и после фильтра</h2>
-    <div class="scopectl">
-      <div class="f"><label>Частота, кГц</label><input id="sf" type="number" step="1" value="100" min="0.01" max="250"></div>
-      <input id="sfRange" type="range" min="0" max="1000" value="826" style="width:180px" aria-label="Частота сигнала">
-      <div class="f"><label>Амплитуда, В</label><input id="sa" type="number" step="0.1" value="30"></div>
-      <div class="f"><label>Смещение, В</label><input id="so" type="number" step="0.1" value="0"></div>
-      <div class="f"><label>Периодов</label><input id="sp" type="number" min="1" max="10" value="2"></div>
-    </div>
-    <div class="legend"><span><i style="background:var(--ch1)"></i>CH1: вход Vвх (до фильтра)</span><span><i class="dash" style="border-color:var(--ch3)"></i>идеальный сдвиг уровня без фильтра</span><span><i style="background:var(--ch2)"></i>CH2: выход ОУ (после фильтра)</span><span><i class="dash" style="border-color:var(--bad)"></i>пределы выхода</span></div>
-    <div class="scopes">
-      <div class="scope"><h3>Треугольник</h3><canvas id="sTri" height="380"></canvas><div class="note" id="iTri"></div></div>
-      <div class="scope"><h3>Меандр</h3><canvas id="sSq" height="380"></canvas><div class="note" id="iSq"></div></div>
-      <div class="scope"><h3>Синусоида</h3><canvas id="sSin" height="380"></canvas><div class="note" id="iSin"></div></div>
-    </div>
-    <p class="note">Установившийся периодический режим: сумма гармоник входного сигнала через реальную передаточную функцию каскада, затем ограничение по размаху выхода. Задержка фильтра видна как сдвиг выхода относительно пунктира.</p>
-  </div>
-
-  <div class="card">
     <h2>Расчётные соотношения</h2>
     <div class="formula">H(s) = −(R2/R1) / (1 + s·C2·(R2 + R3 + R2·R3/R1) + s²·R2·R3·C1·C2)
 f0 = 1 / (2π·√(R2·R3·C1·C2))      Q = √(R2·R3·C1·C2) / (C2·(R2 + R3 + R2·R3/R1))
@@ -215,6 +262,7 @@ DC: Vвых = (1 + G)·Vb − G·Vвх,  G = R2/R1  →  Vb = Vвых(0)/(1 + G)
 Реальная модель: A(s) = A0/(1 + s·A0/(2π·GBW)), Cвх на IN−, узловой анализ без упрощений.</div>
     <p class="note">Коэффициенты прототипов — по таблицам Analog Devices (AN-649, Basic Linear Design гл. 8). Параметры OPA863 — даташит TI SBOS973, таблица VS = 3 В.</p>
   </div>
+  </section>
 </section>
 </main>
 
@@ -339,7 +387,7 @@ function computeAll(resel=true){
   readP();
   if(resel){const r=search();}
   const c=S.cands[S.sel];S.chosen=c;
-  renderMsgsAndKpis(c);renderTable();renderSchem(c);renderPlots(c);renderScopes(c);
+  renderMsgsAndKpis(c);renderTable();renderSchem(c);renderGraphs();
 }
 function biasInfo(c){
   const G=c.R2/c.R1;let vb;
@@ -349,7 +397,15 @@ function biasInfo(c){
 
 function renderMsgsAndKpis(c){
   const m=[];const box=$('msgs');
-  if(!c){box.innerHTML='<div class="msg bad">Нет решений в заданных пределах C и R3. Расширьте Cmin…Cmax или R3.</div>';$('kpis').innerHTML='';return;}
+  const graphError=$('graphError');
+  graphError.hidden=Boolean(c);
+  if(!c){
+    const message='Нет решений в заданных пределах C и R3. Расширьте Cmin…Cmax или R3.';
+    graphError.textContent=message;
+    box.innerHTML='<div class="msg bad">'+message+'</div>';
+    $('kpis').innerHTML='';
+    return;
+  }
   const B=biasInfo(c);S.B=B;const G=B.G;
   if(S.bmode==='auto'){$('vbman').value=B.vbTarget.toFixed(4);$('vbRange').value=Math.round(B.vbTarget*1000);}
   const H0=c.H0;const hw=Hreal(P.fwork,c);const gw=20*Math.log10(cabs(hw.H)/H0);
@@ -485,16 +541,37 @@ function renderSchem(c){
 
 // ---------- графики ----------
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
-function prep(cv){const r=cv.getBoundingClientRect();const dpr=window.devicePixelRatio||1;const h=+cv.getAttribute('height');cv.width=Math.max(300,r.width)*dpr;cv.height=h*dpr;cv.style.height=h+'px';const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);return {g,W:Math.max(300,r.width),H:h};}
+function prep(cv){
+  const {width:W,height:H}=cv.getBoundingClientRect();
+  if(W===0||H===0)return null;
+  const dpr=window.devicePixelRatio||1;
+  // CSS задаёт высоту графика, атрибуты canvas задают разрешение растра.
+  cv.width=Math.round(W*dpr);
+  cv.height=Math.round(H*dpr);
+  const g=cv.getContext('2d');
+  g.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+  return {g,W,H};
+}
 function plotLog(cv,o){
-  const {g,W,H}=prep(cv);const m={l:52,r:12,t:22,b:30};const pw=W-m.l-m.r,ph=H-m.t-m.b;
-  g.font='11px system-ui,Arial';g.fillStyle=css('--text');g.fillText(o.title,m.l,14);
+  const frame=prep(cv);if(!frame)return;
+  const {g,W,H}=frame;const m={l:52,r:12,t:22,b:30};const pw=W-m.l-m.r,ph=H-m.t-m.b;
+  g.font='11px system-ui,Arial';g.fillStyle=css('--text');g.fillText(o.title,m.l,14,pw-30);
   const lx0=Math.log10(o.fmin),lx1=Math.log10(o.fmax);const X=f=>m.l+(Math.log10(f)-lx0)/(lx1-lx0)*pw;const Y=v=>m.t+(o.ymax-v)/(o.ymax-o.ymin)*ph;
   g.strokeStyle=css('--grid');g.lineWidth=1;
   for(let d=Math.ceil(lx0);d<=lx1;d++){for(let k=1;k<10;k++){const f=k*Math.pow(10,d);if(f<o.fmin||f>o.fmax)continue;g.strokeStyle=k===1?css('--grid2'):css('--grid');g.beginPath();g.moveTo(X(f),m.t);g.lineTo(X(f),m.t+ph);g.stroke();}
-    g.fillStyle=css('--muted');const f=Math.pow(10,d);g.fillText(f>=1e6?(f/1e6)+'M':f>=1e3?(f/1e3)+'k':f,X(f)-8,H-12);}
-  const step=o.ystep;for(let v=Math.ceil(o.ymin/step)*step;v<=o.ymax+1e-9;v+=step){g.strokeStyle=css('--grid');g.beginPath();g.moveTo(m.l,Y(v));g.lineTo(m.l+pw,Y(v));g.stroke();g.fillStyle=css('--muted');g.fillText((+v.toFixed(3)).toString().replace('.',','),6,Y(v)+4);}
-  g.fillStyle=css('--muted');g.textAlign='right';g.fillText(o.unit+'  /  частота, Гц',m.l+pw,14);g.textAlign='left';
+    const f=Math.pow(10,d);
+    const label=f>=1e6?(f/1e6)+'M':f>=1e3?(f/1e3)+'k':String(f);
+    const halfWidth=g.measureText(label).width/2;
+    g.fillStyle=css('--muted');g.fillText(label,Math.min(W-2*halfWidth,X(f)-halfWidth),H-16);
+  }
+  const step=o.ystep;
+  const labelEvery=Math.max(1,Math.ceil(13*(o.ymax-o.ymin)/(ph*step)));
+  for(let tick=Math.ceil(o.ymin/step);tick*step<=o.ymax+1e-9;tick++){
+    const v=tick*step;
+    g.strokeStyle=css('--grid');g.beginPath();g.moveTo(m.l,Y(v));g.lineTo(m.l+pw,Y(v));g.stroke();
+    if(tick%labelEvery===0){g.fillStyle=css('--muted');g.fillText((+v.toFixed(3)).toString().replace('.',','),6,Y(v)+4);}
+  }
+  g.fillStyle=css('--muted');g.textAlign='right';g.fillText(o.unit,m.l+pw,14);g.fillText('Частота, Гц',m.l+pw,H-2);g.textAlign='left';
   for(const mk of o.marks||[]){g.strokeStyle=css('--ch1');g.setLineDash([3,3]);g.beginPath();g.moveTo(X(mk),m.t);g.lineTo(X(mk),m.t+ph);g.stroke();g.setLineDash([]);}
   g.save();g.beginPath();g.rect(m.l,m.t,pw,ph);g.clip();
   for(const s of o.series){g.strokeStyle=s.color;g.lineWidth=s.w||1.8;g.setLineDash(s.dash||[]);g.beginPath();s.pts.forEach(([f,v],i)=>{const x=X(f),y=Y(Math.max(o.ymin-1000,Math.min(o.ymax+1000,v)));i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();}
@@ -539,7 +616,8 @@ function synth(kind,c,f,A,Voff,per,Np){
   const ideal=vin.map(v=>(1+G)*B.vbAct-G*v);
   return {ts,vin,out,ideal,T};}
 function drawScope(cv,d,info){
-  const {g,W,H}=prep(cv);const m={l:46,r:12,t:10,b:36};const pw=W-m.l-m.r;const gap=18;const ph=(H-m.t-m.b-gap)/2;
+  const frame=prep(cv);if(!frame)return;
+  const {g,W,H}=frame;const m={l:46,r:12,t:10,b:36};const pw=W-m.l-m.r;const gap=18;const ph=(H-m.t-m.b-gap)/2;
   g.font='11px system-ui,Arial';
   const panes=[{y0:m.t,lo:-Math.max(Math.abs(P.vinmin),Math.abs(P.vinmax),Math.abs(+$('sa').value)+Math.abs(+$('so').value)),label:'CH1 Vвх, В'},{y0:m.t+ph+gap,lo:0,hi:P.vcc,label:'CH2 Vвых, В'}];
   panes[0].hi=-panes[0].lo;
@@ -550,7 +628,8 @@ function drawScope(cv,d,info){
     for(let i=0;i<=10;i++){g.beginPath();g.moveTo(m.l+i*pw/10,p.y0);g.lineTo(m.l+i*pw/10,p.y0+ph);g.stroke();}
     for(let i=0;i<=8;i++){g.strokeStyle=i===4?css('--grid2'):css('--grid');g.beginPath();g.moveTo(m.l,p.y0+i*ph/8);g.lineTo(m.l+pw,p.y0+i*ph/8);g.stroke();}
     g.strokeStyle=css('--border');g.strokeRect(m.l,p.y0,pw,ph);
-    g.fillStyle=css('--muted');for(let i=0;i<=4;i++){const v=p.hi-(p.hi-p.lo)*i/4;g.fillText(fx(v,Math.abs(p.hi)>=10?0:2),4,p.y0+i*ph/4+4);}
+    const ticks=ph>=56?4:2;
+    g.fillStyle=css('--muted');for(let i=0;i<=ticks;i++){const v=p.hi-(p.hi-p.lo)*i/ticks;g.fillText(fx(v,Math.abs(p.hi)>=10?0:2),4,p.y0+i*ph/ticks+4);}
   });
   const line=(arr,Y,color,dash,w)=>{g.strokeStyle=color;g.lineWidth=w||1.8;g.setLineDash(dash||[]);g.beginPath();arr.forEach((v,i)=>{const x=X(d.ts[i]),y=Y(v);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();g.setLineDash([]);};
   g.save();g.beginPath();g.rect(m.l,m.t,pw,H-m.t-m.b);g.clip();
@@ -562,14 +641,39 @@ function drawScope(cv,d,info){
   panes.forEach((p,k)=>{const w=g.measureText(p.label).width+8;g.fillStyle=css('--surface');g.globalAlpha=.85;g.fillRect(m.l+1,p.y0+1,w,16);g.globalAlpha=1;g.fillStyle=k?css('--ch2'):css('--ch1');g.fillText(p.label,m.l+4,p.y0+12);});
   g.fillStyle=css('--muted');const tdiv=d.T/10;const tu=tdiv>=1e-3?[1e3,'мс']:tdiv>=1e-6?[1e6,'мкс']:[1e9,'нс'];
   g.fillText(`Развёртка ${num(tdiv*tu[0],3)} ${tu[1]}/дел`,m.l,H-6);
-  g.fillText(`CH1 ${num((panes[0].hi-panes[0].lo)/8,3)} В/дел · CH2 ${num(P.vcc/8,3)} В/дел`,m.l,H-21);
+  g.fillText(`CH1 ${num((panes[0].hi-panes[0].lo)/8,3)} В/дел · CH2 ${num(P.vcc/8,3)} В/дел`,m.l,H-21,pw);
   info.textContent=`Vвых: ${fx(Math.min(...d.out),3)}…${fx(Math.max(...d.out),3)} В; без фильтра: ${fx(Math.min(...d.ideal),3)}…${fx(Math.max(...d.ideal),3)} В`;
 }
-function renderScopes(c){if(!c)return;
+function renderScopes(c){if(!c||!graphsPanel.getClientRects().length)return;
   const f=Math.max(0.01,val('sf'))*1e3,A=val('sa'),o=val('so'),per=Math.min(10,Math.max(1,Math.round(val('sp'))));
   [['tri','sTri','iTri'],['sq','sSq','iSq'],['sin','sSin','iSin']].forEach(([k,id,ii])=>drawScope($(id),synth(k,c,f,A,o,per,900),$(ii)));}
 
+const graphsPanel=$('graphsPanel');
+const canvases=graphsPanel.querySelectorAll('canvas');
+function renderGraphs(){
+  if(!graphsPanel.getClientRects().length)return;
+  if(S.chosen){
+    renderPlots(S.chosen);
+    renderScopes(S.chosen);
+  }else{
+    for(const canvas of canvases){
+      const g=canvas.getContext('2d');
+      g.resetTransform();
+      g.clearRect(0,0,canvas.width,canvas.height);
+    }
+    for(const id of ['iTri','iSq','iSin'])$(id).textContent='';
+  }
+}
+
 // ---------- связи UI ----------
+function showGraphs(show){
+  $('graphsView').setAttribute('aria-pressed',show);
+  $('resultsView').setAttribute('aria-pressed',!show);
+  graphsPanel.hidden=!show;
+  $('resultsPanel').hidden=show;
+}
+$('graphsView').addEventListener('click',()=>showGraphs(true));
+$('resultsView').addEventListener('click',()=>showGraphs(false));
 function seg(id,key,cb){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$(id).children].forEach(x=>x.classList.toggle('on',x===b));S[key]=b.dataset.v;cb&&cb();});}
 function updVis(){const cu=S.type==='custom';$('fsf').disabled=!cu;$('qt').disabled=!cu;
   if(!cu){$('fsf').value=PROTO[S.type].k;$('qt').value=PROTO[S.type].q;}
@@ -600,7 +704,16 @@ $('csvBtn').addEventListener('click',()=>{
   rows.push(['G',(c.R2/c.R1).toFixed(4).replace('.',',')]);rows.push(['Vb, В',S.B.vbAct.toFixed(4).replace('.',',')]);rows.push(['Vвых(0), В',S.B.vout0.toFixed(4).replace('.',',')]);
   const csv='\uFEFF'+rows.map(r=>r.map(q).join(';')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='MFB_OPA863_BOM.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
-window.addEventListener('resize',()=>debounce(()=>computeAll(false),150));
+let graphFrame;
+function scheduleGraphs(){
+  cancelAnimationFrame(graphFrame);
+  graphFrame=requestAnimationFrame(renderGraphs);
+}
+const graphResize=new ResizeObserver(scheduleGraphs);
+for(const canvas of canvases)graphResize.observe(canvas);
+window.addEventListener('resize',scheduleGraphs);
+window.addEventListener('beforeprint',renderGraphs);
+window.addEventListener('afterprint',scheduleGraphs);
 updVis();syncGainRange();computeAll();
 </script>
 </body>
