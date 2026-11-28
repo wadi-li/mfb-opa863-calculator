@@ -286,6 +286,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
         <div class="f"><label for="so">Смещение, В</label><input id="so" type="number" step="0.1" value="0"></div>
         <div class="f"><label for="sp">Периодов</label><input id="sp" type="number" min="1" max="10" value="2"></div>
         <div class="f scope-choice"><label for="scopeNode">CH2</label><select id="scopeNode"><option value="out">Выход ОУ</option><option value="minus">Вход IN−</option></select></div>
+        <div class="f scope-choice"><label for="scopeScale">Шкала CH2</label><select id="scopeScale"><option value="auto">Автомасштаб</option><option value="supply">Полный диапазон питания</option></select></div>
         <div class="f scope-choice"><label for="scopeWave">Форма</label><select id="scopeWave"><option value="classic">Синус / меандр / треугольник</option><option value="sin">Синусоида</option><option value="sq">Меандр</option><option value="tri">Треугольник</option><option value="sawUp">Пила прямая</option><option value="sawDown">Пила обратная</option><option value="all">Все пять</option></select></div>
         <label class="check"><input id="scopeRecovery" type="checkbox"> Снять перегрузку после 1 периода</label>
         <label class="check"><input id="scopeReference" type="checkbox"> Линия по Ку DC</label>
@@ -1037,7 +1038,7 @@ function simulate(kind,c,f,amplitude,offset,periods,recovery){
   return {T,until,recovery,samples,incomplete,peakTvs,peakRail,peakDiff,minN,maxN,minOut,maxOut,saturation,recoveryTime,restSaturated:atRail(rest[2])};
 }
 
-function drawScope(cv,d,info,showMinus,showReference){
+function drawScope(cv,d,info,showMinus,showReference,supplyScale){
   const frame=prep(cv);if(!frame)return;
   const {g,W,H}=frame;
   const m={l:44,r:8,t:7,b:19},gap=13;
@@ -1047,10 +1048,12 @@ function drawScope(cv,d,info,showMinus,showReference){
   const limits=showMinus?[0,P.vcc]:[P.vol,P.voh];
   const reference=vin=>S.B.vout0+S.B.kin*vin;
   const withReference=showReference&&!showMinus;
-  const low=showMinus?d.minN:d.minOut,high=showMinus?d.maxN:d.maxOut;
-  const outputRange=withReference
-    ? axisRange(Math.min(low,reference(minIn),reference(maxIn)),Math.max(high,reference(minIn),reference(maxIn)))
-    : axisRange(low,high);
+  let low=showMinus?d.minN:d.minOut,high=showMinus?d.maxN:d.maxOut;
+  if(withReference){
+    low=Math.min(low,reference(minIn),reference(maxIn));
+    high=Math.max(high,reference(minIn),reference(maxIn));
+  }
+  const outputRange=supplyScale?{lo:0,hi:P.vcc}:axisRange(low,high);
   const panes=[
     {y:m.t,...axisRange(minIn,maxIn),label:'CH1 · Vвх',key:'vin',color:css('--ch1')},
     {y:m.t+ph+gap,...outputRange,
@@ -1098,7 +1101,8 @@ function drawScope(cv,d,info,showMinus,showReference){
     if(d.restSaturated)recovery='выход остаётся на ограничении при DC';
     else recovery=d.recoveryTime===null?'уровни не восстановились за окно':`восст. ${fmtTime(d.recoveryTime)}`;
   }
-  info.textContent=`${summary} · ${recovery}`;
+  const outside=supplyScale&&(low<outputRange.lo||high>outputRange.hi);
+  info.textContent=`${summary} · ${recovery}${outside?' · кривая CH2 выходит за шкалу':''}`;
   info.title=currents;
 }
 function fmtTime(t){
@@ -1133,9 +1137,10 @@ function renderScopes(c){
   }
   const showMinus=$('scopeNode').value==='minus';
   const showReference=$('scopeReference').checked;
+  const supplyScale=$('scopeScale').value==='supply';
   const data=selected.map(([kind,id,info])=>{
     const d=scopeCache.traces[kind]??=simulate(kind,c,f,amp,offset,periods,recovery);
-    drawScope($(id),d,$(info),showMinus,showReference);
+    drawScope($(id),d,$(info),showMinus,showReference,supplyScale);
     return d;
   });
   const peak=id=>Math.max(...data.map(d=>d[id]));
@@ -1242,8 +1247,8 @@ for(const id of Object.values(NOMINAL_IDS))$(id).addEventListener('input',()=>qu
 
 const projectFields=['fc','fsf','qt','fwork','vinmin','vinmax','r1','gain','vcc','hr','vout0','vbman',
   'cmin','cmax','r3min','r3max','opPart','gbw','aol','cpar','tolr','tolc','sr','tvsEnabled','tvsBr',
-  'sf','sa','so','sp','scopeNode','scopeRecovery','scopeWave','scopeReference','acModel','acScale','linkQ',...Object.values(NOMINAL_IDS)];
-const addedDefaults={scopeWave:'classic',scopeReference:false,acModel:'real',acScale:'absolute',linkQ:false};
+  'sf','sa','so','sp','scopeNode','scopeScale','scopeRecovery','scopeWave','scopeReference','acModel','acScale','linkQ',...Object.values(NOMINAL_IDS)];
+const addedDefaults={scopeScale:'auto',scopeWave:'classic',scopeReference:false,acModel:'real',acScale:'absolute',linkQ:false};
 const readProjectFields=()=>Object.fromEntries(projectFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]));
 writeManual(BOARD);
 const initialSettings=readProjectFields();
@@ -1419,7 +1424,7 @@ $('linkQ').addEventListener('change',()=>{updVis();computeAll();});
 $('opPart').addEventListener('change',()=>computeAll(false));
 $('vbman').addEventListener('input',()=>{$('vbRange').value=Math.round(val('vbman')*1000);queueCalculation();});
 ['sf','sa','so','sp'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='sf')syncScopeRange();queueScopes();}));
-for(const id of ['scopeNode','scopeRecovery','scopeWave','scopeReference'])$(id).addEventListener('change',()=>renderScopes(S.chosen));
+for(const id of ['scopeNode','scopeScale','scopeRecovery','scopeWave','scopeReference'])$(id).addEventListener('change',()=>renderScopes(S.chosen));
 for(const id of ['acModel','acScale'])$(id).addEventListener('change',()=>{if(!graphsPanel.hidden)renderPlots(S.chosen);});
 function setTheme(theme){
   document.documentElement.dataset.theme=theme;
