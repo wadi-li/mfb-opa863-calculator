@@ -21,7 +21,7 @@ html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:5}
 header h1{font-size:17px;margin:0;font-weight:650}
 header .sub{color:var(--muted);font-size:12.5px}
-.hbtn{display:flex;gap:8px}
+.hbtn{display:flex;flex-wrap:wrap;gap:8px}
 button{font:inherit;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 12px;cursor:pointer}
 button:hover{border-color:var(--accent)}
 button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -74,6 +74,7 @@ tbody.pick tr:hover td{background:var(--surface2)}
 .scopectl .scope-choice{grid-template-columns:auto auto}
 input[type=checkbox]{width:auto;margin:0}
 .check{display:inline-flex;align-items:center;gap:5px;font-size:13px}
+.check[hidden]{display:none}
 .preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .preset-grid button{padding:4px}
 .preset-grid button[aria-pressed=true],#manualMode[aria-pressed=true],#lockNominals[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
@@ -84,6 +85,10 @@ input[type=checkbox]{width:auto;margin:0}
 button:disabled{cursor:default;opacity:.55}
 #sfRange{width:120px}
 .scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.scopes.single{grid-template-columns:minmax(0,1fr)}
+.scopes.all{grid-template-columns:repeat(5,minmax(0,1fr))}
+.scope[hidden]{display:none}
+.legend select{width:auto;padding:1px 4px;font-size:12px}
 .scope{min-width:0}
 .scope h3{margin:0 0 4px;color:var(--text);font-size:13px}
 .graph-card .note{margin:4px 0 0}
@@ -93,10 +98,10 @@ button:disabled{cursor:default;opacity:.55}
 details summary{cursor:pointer;color:var(--accent);font-size:13px}
 .formula{font-family:var(--mono);font-size:12.5px;background:var(--surface2);padding:8px 10px;border-radius:6px;white-space:pre-wrap;line-height:1.55}
 @media screen and (max-width:1179px){
-  .scopes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .scopes,.scopes.all{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media screen and (max-width:700px){
-  .chart-grid,.scopes{grid-template-columns:minmax(0,1fr)}
+  .chart-grid,.scopes,.scopes.all{grid-template-columns:minmax(0,1fr)}
 }
 @media screen and (min-width:1180px) and (min-height:700px){
   body{display:flex;flex-direction:column;height:100dvh}
@@ -136,6 +141,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
   </div>
   <div class="hbtn">
     <button id="csvBtn">BOM в CSV</button>
+    <button id="downloadHtml">Скачать HTML</button>
     <button id="printBtn">Печать / PDF</button>
     <button id="themeBtn" aria-label="Переключить тему">Тёмная тема</button>
   </div>
@@ -177,9 +183,10 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
         <button type="button" id="saveProject">Сохранить</button>
         <button type="button" id="loadProject">Восстановить</button>
         <button type="button" id="exportProject">Скачать JSON</button>
-        <button type="button" id="importProject">Загрузить JSON</button>
+        <button type="button" id="importProject">Загрузить JSON / HTML</button>
+        <button type="button" id="resetProject">Сбросить параметры</button>
       </div>
-      <input id="projectFile" type="file" accept=".json,application/json" hidden>
+      <input id="projectFile" type="file" accept=".json,.html,.htm,application/json,text/html" hidden>
       <div id="projectStatus" class="note preset-state" role="status"></div>
     </details>
   </div>
@@ -192,7 +199,8 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
     </div>
     <div class="f"><label>Частота среза −3 дБ<small>МГц</small></label><input id="fc" type="number" step="0.01" value="1.7"></div>
     <div class="f" id="rowK"><label>f0 / f−3дБ (FSF)</label><input id="fsf" type="number" step="0.0001" value="1.2736"></div>
-    <div class="f" id="rowQ"><label>Добротность Q</label><input id="qt" type="number" step="0.0001" value="0.5773"></div>
+    <div class="f" id="rowQ"><label>Добротность Q</label><input id="qt" type="number" step="any" value="0.5773502691896258"></div>
+    <label class="check" id="linkQRow" hidden><input id="linkQ" type="checkbox"> Определять FSF по Q и срезу −3 дБ</label>
     <div class="f"><label>Рабочая полоса<small>до, кГц</small></label><input id="fwork" type="number" value="250"></div>
   </div>
 
@@ -255,7 +263,12 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
         <h2>Частотные характеристики</h2>
         <p id="graphError" class="msg bad" role="status" hidden></p>
       </div>
-      <div class="legend"><span><i style="background:var(--ch2)"></i>расчёт OPAx863</span><span><i class="dash" style="border-color:var(--ch3)"></i>целевая при том же |Kу DC|</span><span><i style="background:var(--ch1)"></i>рабочая полоса / fc</span><strong id="loopStatus"></strong></div>
+      <div class="legend">
+        <select id="acModel" aria-label="Модель для АЧХ, ФЧХ и задержки"><option value="real">OPAx863</option><option value="ideal">Идеальный ОУ</option><option value="both">OPAx863 + идеальный ОУ</option></select>
+        <select id="acScale" aria-label="Шкала АЧХ"><option value="absolute">Ку, дБ</option><option value="normalized">Относительно DC</option></select>
+        <span id="realLegend"><i style="background:var(--ch2)"></i>OPAx863</span><span id="idealLegend" hidden><i class="dash" style="border-color:var(--ch4)"></i>идеальный ОУ</span>
+        <span><i class="dash" style="border-color:var(--ch3)"></i>цель</span><span><i style="background:var(--ch1)"></i>fраб / fсреза</span><strong id="loopStatus"></strong>
+      </div>
       <div class="chart-grid">
         <canvas id="cMag" aria-label="Амплитудно-частотная характеристика"></canvas>
         <canvas id="cGd" aria-label="Групповая задержка"></canvas>
@@ -267,19 +280,23 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
     <div class="card graph-card scope-card">
       <h2>Осциллограммы до и после фильтра</h2>
       <div class="scopectl">
-        <div class="f"><label for="sf">Частота, кГц</label><input id="sf" type="number" step="1" value="100" min="0.01" max="250"></div>
+        <div class="f"><label for="sf">Частота, кГц</label><input id="sf" type="number" step="any" value="100" min="0" max="250"></div>
         <input id="sfRange" type="range" min="0" max="1000" value="826" aria-label="Частота сигнала">
         <div class="f"><label for="sa">Амплитуда, В</label><input id="sa" type="number" step="0.1" value="30"></div>
         <div class="f"><label for="so">Смещение, В</label><input id="so" type="number" step="0.1" value="0"></div>
         <div class="f"><label for="sp">Периодов</label><input id="sp" type="number" min="1" max="10" value="2"></div>
         <div class="f scope-choice"><label for="scopeNode">CH2</label><select id="scopeNode"><option value="out">Выход ОУ</option><option value="minus">Вход IN−</option></select></div>
+        <div class="f scope-choice"><label for="scopeWave">Форма</label><select id="scopeWave"><option value="classic">Синус / меандр / треугольник</option><option value="sin">Синусоида</option><option value="sq">Меандр</option><option value="tri">Треугольник</option><option value="sawUp">Пила прямая</option><option value="sawDown">Пила обратная</option><option value="all">Все пять</option></select></div>
         <label class="check"><input id="scopeRecovery" type="checkbox"> Снять перегрузку после 1 периода</label>
+        <label class="check"><input id="scopeReference" type="checkbox"> Линия по Ку DC</label>
       </div>
       <div class="legend"><span><i style="background:var(--ch1)"></i>CH1: вход</span><span><i style="background:var(--ch2)"></i>CH2: расчёт</span><span><i class="dash" style="border-color:var(--bad)"></i>CH2: границы</span><span id="scopeStatus" role="status"></span></div>
-      <div class="scopes">
+      <div class="scopes" id="scopes">
         <div class="scope"><h3>Треугольник</h3><canvas id="sTri" aria-label="Осциллограмма треугольника"></canvas><div class="note" id="iTri"></div></div>
         <div class="scope"><h3>Меандр</h3><canvas id="sSq" aria-label="Осциллограмма меандра"></canvas><div class="note" id="iSq"></div></div>
-        <div class="scope"><h3>Синусоида</h3><canvas id="sSin" aria-label="Осциллограмма синусоиды"></canvas><div class="note" id="iSin"></div></div>
+        <div class="scope"><h3 id="sinTitle">Синусоида</h3><canvas id="sSin" aria-label="Осциллограмма синусоиды"></canvas><div class="note" id="iSin"></div></div>
+        <div class="scope" hidden><h3>Пила прямая ↑</h3><canvas id="sSawUp" aria-label="Осциллограмма прямой пилы"></canvas><div class="note" id="iSawUp"></div></div>
+        <div class="scope" hidden><h3>Пила обратная ↓</h3><canvas id="sSawDown" aria-label="Осциллограмма обратной пилы"></canvas><div class="note" id="iSawDown"></div></div>
       </div>
       <p class="note">Нелинейная модель ОУ: SR, насыщение, защита входов и TVS. Время восстановления оценивается по возврату выхода и IN− к установившимся уровням.</p>
     </div>
@@ -318,7 +335,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
 f0 = 1 / (2π·√(R2·R3·C1·C2))      Q = √(R2·R3·C1·C2) / (C2·(R2 + R3 + R2·R3/R1))
 Условие реализуемости: C1/C2 ≥ 4·Q²·(1 + R2/R1)
 DC: G = R2/R1; Kу = −G·k; Vвых = k·[(1 + G)·Vb − G·Vвх], где k = A₀/(A₀ + 1 + G).
-Бессель 2-го порядка: f0 = 1,2736·f−3дБ, Q = 0,5773;  фазолинейный 0,05°: f0 = 1,2098·f−3дБ, Q = 0,5997
+Бессель 2-го порядка: Q = 1/√3. Для среза −3,000 дБ x² + (1/Q² − 2)·x = 10^0,3 − 1, где x = (fсреза/f0)².
 Линейная модель малых сигналов: A(s) = A₀/(1 + s·A₀/(2π·GBW)). При включённой TVS к Cвх на IN− добавляется 0,3 пФ. Устойчивость оценивается по полюсам и |Aβ| = 1.</div>
     <p class="note">Во временной модели Vb постоянно, выход ограничен по размаху и SR. Токи диодов аппроксимированы, 3,3 В у SP3205 — рабочее обратное напряжение. Восстановление измеряется до ±1 % доступного размаха Vвых и ±20 мВ для IN−. Учитывается основной каскад до R51. Входная SMF60CA, нагрузка после R51, паразитики разводки и внутреннее время выхода ОУ из насыщения за пределами модели.</p>
     <p class="note">Номера C1 и C2 соответствуют схеме выше. Исходные данные: <a href="https://www.ti.com/lit/an/sloa049d/sloa049d.pdf">TI SLOA049D</a>, <a href="https://www.ti.com/lit/ds/symlink/opa863.pdf">TI SBOS982</a>, <a href="https://www.littelfuse.com/assetdocs/littelfuse-tvs-diode-array-sp3205-datasheet?assetguid=6c8ba10e-cc85-4256-b285-8a477e1436d5">Littelfuse SP3205</a>.</p>
@@ -353,6 +370,12 @@ const cabs=a=>Math.hypot(a.re,a.im), carg=a=>Math.atan2(a.im,a.re), cs=(k,a)=>C(
 
 // ---------- модели ----------
 const P={};
+const CUT_POWER=10**(3/10);
+function cutoffRatio(q){
+  const b=1/q**2-2;
+  const root=Math.hypot(b,2*Math.sqrt(CUT_POWER-1));
+  return Math.sqrt(b>=0?2*(CUT_POWER-1)/(root+b):(root-b)/2);
+}
 function opA(s,gbw=P.gbw){const wt=2*Math.PI*gbw*1e6;return cdiv(C(P.A0),cadd(C(1),cs(P.A0/wt,s)));}
 // реальная передаточная функция Vo/Vin (AC, IN+ на AC-земле)
 function Hreal(f,c,gbw=P.gbw){const s=C(0,2*Math.PI*f);const a=opA(s,gbw);
@@ -365,6 +388,10 @@ function Hreal(f,c,gbw=P.gbw){const s=C(0,2*Math.PI*f);const a=opA(s,gbw);
   const Vo=H;const Va=cs(-c.R3,cmul(Vo,t));const Iin=cs(1/c.R1,csub(C(1),Va));
   return {H,Zin:cdiv(C(1),Iin),a};}
 function Htarget(f){const w=2*Math.PI*f,w0=2*Math.PI*P.f0t;return cdiv(C(1),C(1-(w/w0)**2,w/(w0*P.qt)));}
+function Hideal(f,c){
+  const x=f/c.f0;
+  return cdiv(C(-c.R2/c.R1),C(1-x*x,x/c.q));
+}
 // петлевое усиление T = a·β
 function loopT(f,c){const s=C(0,2*Math.PI*f);const a=opA(s);
   // Vin=0, Vo=1: узлы A и N
@@ -376,7 +403,7 @@ function loopT(f,c){const s=C(0,2*Math.PI*f);const a=opA(s);
 const db=amplitude=>20*Math.log10(amplitude);
 function f3db(c,ref,gbw=P.gbw){
   let lo=0,hi=P.fc;
-  const threshold=ref*10**(-3/20);
+  const threshold=ref/Math.sqrt(CUT_POWER);
   for(let i=0;i<48&&cabs(Hreal(hi,c,gbw).H)>threshold;i++)hi*=2;
   if(!(cabs(Hreal(hi,c,gbw).H)<=threshold))return NaN;
   for(let i=0;i<50;i++){
@@ -400,7 +427,7 @@ function groupDelay(response,f){
 
 // ---------- состояние ----------
 const S={type:'bessel',gmode:'auto',bmode:'auto',sel:0,cands:[],chosen:null,nominalMode:'auto',fixed:null,slot:null};
-const PROTO={bessel:{k:1.2736,q:0.5773},lp005:{k:1.2098,q:0.5997}};
+const PROTO={bessel:1/Math.sqrt(3),lp005:0.5997};
 const NOMINAL_IDS={R1:'manualR1',R2:'manualR2',R3:'manualR3',C1:'manualC1',C2:'manualC2'};
 const BOARD={R1:10000,R2:470,R3:750,C1:150e-12,C2:100e-12};
 const PARTS={
@@ -414,7 +441,10 @@ const manualNominals=()=>Object.fromEntries(Object.entries(NOMINAL_IDS).map(([ke
 const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 
 function readP(){
-  P.fc=val('fc')*1e6;P.fsf=val('fsf');P.qt=val('qt');P.f0t=P.fc*P.fsf;P.fwork=val('fwork')*1e3;
+  P.fc=val('fc')*1e6;P.qt=val('qt');P.fwork=val('fwork')*1e3;
+  const linked=S.type!=='custom'||$('linkQ').checked;
+  P.fsf=linked?1/cutoffRatio(P.qt):val('fsf');P.f0t=P.fc*P.fsf;
+  if(linked)$('fsf').value=Number.isFinite(P.fsf)?Number(P.fsf.toPrecision(10)):'';
   P.vinmin=val('vinmin');P.vinmax=val('vinmax');P.r1Input=val('r1');
   P.vcc=val('vcc');P.hr=val('hr');P.vol=P.hr;P.voh=P.vcc-P.hr;
   P.cmin=val('cmin')*1e-12;P.cmax=val('cmax')*1e-12;P.r3min=val('r3min');P.r3max=val('r3max');
@@ -482,7 +512,7 @@ function candidateNominals(n){
   const {R1,R2,R3,C1,C2}=n;
   const b2=R2*R3*C1*C2,b1=C2*(R2+R3+R2*R3/R1);
   const f0=1/(2*Math.PI*Math.sqrt(b2)),q=Math.sqrt(b2)/b1;
-  return {...n,f0,q,e0:Math.abs(Math.log(f0/P.f0t))+Math.abs(Math.log(q/P.qt))};
+  return {...n,f0,q,idealCut:f0*cutoffRatio(q),e0:Math.abs(Math.log(f0/P.f0t))+Math.abs(Math.log(q/P.qt))};
 }
 function evaluateCandidate(c){
   c.H0=Math.abs(dcGains(c.R2,c.R1).kin);
@@ -625,7 +655,7 @@ function renderMsgsAndKpis(c){
   m.push([srNeed<=P.sr?'ok':'warn',`Для синуса ${fmtF(P.fwork)} с заданным входным размахом требуется SR ${num(srNeed,3)} В/мкс (модель ОУ: ${P.sr} В/мкс).`]);
   box.innerHTML=m.map(([k,t])=>`<div class="msg ${k}">${t}</div>`).join('');
   const k=[
-    ['f−3дБ реальная',fmtF(c.f3),`цель ${fmtF(P.fc)}`],
+    ['f−3дБ с OPAx863',fmtF(c.f3),`идеальный ОУ ${fmtF(c.idealCut)} · цель ${fmtF(P.fc)}`],
     ['f0 / Q (номиналы)',`${fmtF(c.f0)}`,`Q = ${num(c.q,4)} (цель ${num(P.qt,4)})`],
     ['Kу на постоянном токе',num(kin,5)+' В/В',`${fx(db(-kin),2)} дБ · R2/R1 = ${num(G,5)}`],
     ['|Kу| на '+fmtF(P.fwork),num(workGain,5)+' В/В',`${fx(db(workGain),2)} дБ · к DC ${fx(gw,3)} дБ · фаза ${fx(ph,2)}°`],
@@ -781,36 +811,51 @@ function plotLog(cv,o){
   for(const s of o.series){g.strokeStyle=s.color;g.lineWidth=s.w||1.8;g.setLineDash(s.dash||[]);g.beginPath();s.pts.forEach(([f,v],i)=>{const x=X(f),y=Y(Math.max(o.ymin-1000,Math.min(o.ymax+1000,v)));i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();}
   g.restore();g.setLineDash([]);g.strokeStyle=css('--border');g.strokeRect(m.l,m.t,pw,ph);
 }
+function responseSeries(fs,response,color,normalization=1,dash=[]){
+  const mag=[],phase=[],delay=[];
+  let previous=null;
+  for(const f of fs){
+    const h=response(f);
+    mag.push([f,db(cabs(h)/normalization)]);
+    let angle=carg(h);
+    if(previous!==null)angle+=2*Math.PI*Math.round((previous-angle)/(2*Math.PI));
+    phase.push([f,angle*180/Math.PI]);
+    previous=angle;
+    delay.push([f,groupDelay(response,f)*1e9]);
+  }
+  const line=pts=>({pts,color,dash});
+  return {mag:line(mag),phase:line(phase),delay:line(delay)};
+}
 function renderPlots(c){
   if(!c)return;
   const cutoff=Number.isFinite(c.f3)?c.f3:c.f0;
-  const low=Math.min(P.fc,cutoff,P.fwork||Infinity);
-  const high=Math.max(P.fc,cutoff,P.fwork);
+  const low=Math.min(P.fc,cutoff,c.idealCut,P.fwork||Infinity);
+  const high=Math.max(P.fc,cutoff,c.idealCut,P.fwork);
   const fmin=10**Math.floor(Math.log10(low/100)),fmax=10**Math.ceil(Math.log10(high*20));
-  const N=300;const fs=[];for(let i=0;i<N;i++)fs.push(fmin*Math.pow(fmax/fmin,i/(N-1)));
-  const H0=c.H0;const mag=[],magT=[],ph=[],phT=[],gd=[],gdT=[],lp=[];
-  const response=f=>Hreal(f,c).H;
-  let prev=null,prevT=null,off=0,offT=0;
-  for(const f of fs){
-    const h=cs(-1,response(f)),t=Htarget(f);
-    mag.push([f,db(cabs(h))]);magT.push([f,db(cabs(t)*H0)]);
-    let p=carg(h);if(prev!==null){while(p+off-prev>Math.PI)off-=2*Math.PI;while(p+off-prev<-Math.PI)off+=2*Math.PI;}p+=off;prev=p;ph.push([f,p*180/Math.PI]);
-    let q=carg(t);if(prevT!==null){while(q+offT-prevT>Math.PI)offT-=2*Math.PI;while(q+offT-prevT<-Math.PI)offT+=2*Math.PI;}q+=offT;prevT=q;phT.push([f,q*180/Math.PI]);
-    lp.push([f,db(cabs(loopT(f,c)))]);
-    gd.push([f,groupDelay(response,f)*1e9]);gdT.push([f,groupDelay(Htarget,f)*1e9]);
-  }
-  const col=css('--ch2'),colT=css('--ch3');const marks=[P.fwork,P.fc].filter(f=>f>0);
-  const dcDb=db(H0);
+  const fs=Array.from({length:300},(_,i)=>fmin*(fmax/fmin)**(i/299));
+  const model=$('acModel').value, relative=$('acScale').value==='normalized';
+  const useReal=model!=='ideal',useIdeal=model!=='real';
+  $('realLegend').hidden=!useReal;$('idealLegend').hidden=!useIdeal;
+  const idealDC=c.R2/c.R1;
+  const targetGain=useReal?c.H0:idealDC;
+  const traces=[responseSeries(fs,f=>cs(targetGain,Htarget(f)),css('--ch3'),relative?targetGain:1,[5,4])];
+  if(useIdeal)traces.push(responseSeries(fs,f=>cs(-1,Hideal(f,c)),css('--ch4'),relative?idealDC:1,[2,4]));
+  if(useReal)traces.push(responseSeries(fs,f=>cs(-1,Hreal(f,c).H),css('--ch2'),relative?c.H0:1));
+  const marks=[P.fwork,P.fc].filter(f=>f>0);
+  const dcDb=relative?0:db(targetGain);
+  const all=f=>traces.flatMap(t=>t[f].pts.map(p=>p[1]));
   const magMin=6*Math.floor(dcDb/6)-60;
-  const magMax=6*Math.ceil((Math.max(dcDb,...mag.map(p=>p[1]),...magT.map(p=>p[1]))+2)/6);
-  plotLog($('cMag'),{title:'АЧХ |Vвых/Vвх|',unit:'дБ',fmin,fmax,ymin:magMin,ymax:magMax,ystep:6,marks,series:[{pts:magT,color:colT,dash:[5,4],w:1.4},{pts:mag,color:col}]});
-  const delayMax=Math.max(1,...gd.map(p=>p[1]),...gdT.map(p=>p[1]));
+  const magMax=6*Math.ceil((Math.max(dcDb,...all('mag'))+2)/6);
+  plotLog($('cMag'),{title:relative?'АЧХ относительно DC':'АЧХ |Vвых/Vвх|',unit:'дБ',fmin,fmax,ymin:magMin,ymax:magMax,ystep:6,marks,series:traces.map(t=>t.mag)});
+  const delayValues=all('delay');
+  const delayMax=Math.max(1,...delayValues);
   const delayStep=10**Math.floor(Math.log10(delayMax/4));
-  const delayMin=Math.floor(Math.min(0,...gd.map(p=>p[1]))/delayStep)*delayStep;
+  const delayMin=Math.floor(Math.min(0,...delayValues)/delayStep)*delayStep;
   const delayTop=Math.ceil(delayMax*1.1/delayStep)*delayStep;
-  plotLog($('cGd'),{title:'Групповая задержка',unit:'нс',fmin,fmax,ymin:delayMin,ymax:delayTop,ystep:(delayTop-delayMin)/5,marks,series:[{pts:gdT,color:colT,dash:[5,4],w:1.4},{pts:gd,color:col}]});
-  plotLog($('cPh'),{title:'ФЧХ (без учёта инверсии)',unit:'град',fmin,fmax,ymin:-270,ymax:0,ystep:45,marks,series:[{pts:phT,color:colT,dash:[5,4],w:1.4},{pts:ph,color:col}]});
-  plotLog($('cLoop'),{title:'Петлевое усиление |T| = |A·β|',unit:'дБ',fmin,fmax,ymin:-20,ymax:140,ystep:20,marks,series:[{pts:lp,color:css('--ch4')}]});
+  plotLog($('cGd'),{title:'Групповая задержка',unit:'нс',fmin,fmax,ymin:delayMin,ymax:delayTop,ystep:(delayTop-delayMin)/5,marks,series:traces.map(t=>t.delay)});
+  plotLog($('cPh'),{title:'ФЧХ (без учёта инверсии)',unit:'град',fmin,fmax,ymin:-270,ymax:0,ystep:45,marks,series:traces.map(t=>t.phase)});
+  const lp=fs.map(f=>[f,db(cabs(loopT(f,c)))]);
+  plotLog($('cLoop'),{title:'Петлевое усиление OPAx863',unit:'дБ',fmin,fmax,ymin:-20,ymax:140,ystep:20,marks,series:[{pts:lp,color:css('--ch4')}]});
 }
 
 // ---------- временная модель ----------
@@ -831,14 +876,20 @@ function protectionCurrents(vn,vb){
 }
 function solveNode(residual,guess,span){
   let lo=-span,hi=span,v=clamp(guess,lo,hi);
-  for(let i=0;i<42;i++){
+  let previous=Infinity;
+  for(let i=0;i<80;i++){
     const error=residual(v);
-    if(Math.abs(error)<1e-11)return v;
+    const magnitude=Math.abs(error);
+    if(magnitude<1e-11)return v;
     if(error>0)hi=v;else lo=v;
-    const delta=1e-6*Math.max(1,Math.abs(v));
+    const mid=(lo+hi)/2;
+    if(mid===lo||mid===hi)return mid;
+    const delta=1e-8*Math.max(1,Math.abs(v));
     const slope=(residual(v+delta)-error)/delta;
     const next=v-error/slope;
-    v=next>lo&&next<hi?next:(lo+hi)/2;
+    // На коленах диодов и ограничителя шаг Ньютона может сходиться к границе.
+    v=next>lo&&next<hi&&magnitude<previous/2?next:mid;
+    previous=magnitude;
   }
   return v;
 }
@@ -881,10 +932,18 @@ function transientCircuit(c,vb){
   return {equilibrium,step};
 }
 function simulate(kind,c,f,amplitude,offset,periods,recovery){
-  const period=1/f,T=period*Math.max(recovery?2:1,periods);
-  const until=recovery?period:T;
   const {equilibrium,step}=transientCircuit(c,S.B.vbAct);
   const rest=equilibrium(offset);
+  if(f===0){
+    const T=12/(Number.isFinite(c.f3)?c.f3:c.f0),[,vn,vo]=rest;
+    const {tvs,rail,differential}=protectionCurrents(vn,S.B.vbAct);
+    const saturation=vo===P.vol||vo===P.voh?T:0;
+    return {T,dc:true,samples:[{t:0,vin:offset,vn,vo},{t:T,vin:offset,vn,vo}],
+      peakTvs:Math.abs(tvs),peakRail:Math.abs(rail),peakDiff:Math.abs(differential),
+      minN:vn,maxN:vn,minOut:vo,maxOut:vo,saturation};
+  }
+  const period=1/f,T=period*Math.max(recovery?2:1,periods);
+  const until=recovery?period:T;
   const wave=t=>{
     const phase=(t/period)%1;
     if(kind==='sin')return offset+amplitude*Math.sin(2*Math.PI*phase);
@@ -899,6 +958,13 @@ function simulate(kind,c,f,amplitude,offset,periods,recovery){
   }else if(kind==='tri'){
     for(let n=1;n<Math.round(4*until/period);n+=2)spans.push([n*period/4,wave]);
     spans.push([until,wave]);
+  }else if(kind==='sawUp'||kind==='sawDown'){
+    const sign=kind==='sawUp'?1:-1;
+    for(let n=0;n<Math.round(until/period);n++){
+      const start=n*period;
+      // Правая точка каждого интервала берётся до скачка, следующий интервал начинается после.
+      spans.push([(n+1)*period,t=>offset+sign*amplitude*(2*clamp((t-start)/period,0,1)-1)]);
+    }
   }else spans.push([until,wave]);
   if(recovery)spans.push([T,()=>offset]);
 
@@ -932,6 +998,7 @@ function simulate(kind,c,f,amplitude,offset,periods,recovery){
     while(end-t>T*1e-14){
       if(++attempts>24000){incomplete=true;break;}
       const dt=Math.min(h,end-t);
+      const nextTime=dt===end-t?end:t+dt;
       const full=step(state,t,dt,source);
       const half=step(state,t,dt/2,source);
       const next=step(half,t+dt/2,dt/2,source);
@@ -941,7 +1008,7 @@ function simulate(kind,c,f,amplitude,offset,periods,recovery){
       if(error>1)continue;
       saturation+=dt*(Number(atRail(state[2]))+2*Number(atRail(half[2]))+Number(atRail(next[2])))/4;
       state=half;t+=dt/2;sample(source);
-      state=next;t=Math.min(end,t+dt/2);sample(source);
+      state=next;t=nextTime;sample(source);
     }
     if(incomplete)break;
     t=end;
@@ -949,7 +1016,7 @@ function simulate(kind,c,f,amplitude,offset,periods,recovery){
   return {T,until,recovery,samples,incomplete,peakTvs,peakRail,peakDiff,minN,maxN,minOut,maxOut,saturation,recoveryTime,restSaturated:atRail(rest[2])};
 }
 
-function drawScope(cv,d,info,showMinus){
+function drawScope(cv,d,info,showMinus,showReference){
   const frame=prep(cv);if(!frame)return;
   const {g,W,H}=frame;
   const m={l:44,r:8,t:7,b:19},gap=13;
@@ -981,6 +1048,14 @@ function drawScope(cv,d,info,showMinus){
       if(d.recovery){g.beginPath();g.moveTo(X(d.until),p.y);g.lineTo(X(d.until),p.y+ph);g.stroke();}
       g.setLineDash([]);
     }
+    if(k&&showReference&&!showMinus){
+      g.strokeStyle=css('--ch3');g.setLineDash([4,4]);g.beginPath();
+      d.samples.forEach(({t,vin},i)=>{
+        const x=X(t), y=Y(S.B.vout0+S.B.kin*vin);
+        if(i)g.lineTo(x,y);else g.moveTo(x,y);
+      });
+      g.stroke();g.setLineDash([]);
+    }
     g.strokeStyle=p.color;g.lineWidth=1.7;g.beginPath();
     d.samples.forEach((s,i)=>{if(i)g.lineTo(X(s.t),Y(s[p.key]));else g.moveTo(X(s.t),Y(s[p.key]));});
     g.stroke();g.restore();
@@ -990,7 +1065,7 @@ function drawScope(cv,d,info,showMinus){
   });
   const tdiv=d.T/10;
   g.fillStyle=css('--muted');
-  g.fillText(`${fmtTime(tdiv)}/дел · ${num((panes[0].hi-panes[0].lo)/(ph>=52?4:2),3)} / ${num((panes[1].hi-panes[1].lo)/(ph>=52?4:2),3)} В/дел`,m.l,H-4,pw);
+  g.fillText(`${d.dc?'0 Гц':fmtTime(tdiv)+'/дел'} · ${num((panes[0].hi-panes[0].lo)/(ph>=52?4:2),3)} / ${num((panes[1].hi-panes[1].lo)/(ph>=52?4:2),3)} В/дел`,m.l,H-4,pw);
   const summary=`IN− ${fx(d.minN,3)}…${fx(d.maxN,3)} В · Vвых ${fx(d.minOut,3)}…${fx(d.maxOut,3)} В`;
   const currents=`TVS ${fmtCurrent(d.peakTvs)} · ОУ: шины ${fmtCurrent(d.peakRail)}, диф. ${fmtCurrent(d.peakDiff)}`;
   const saturation=d.saturation/d.T*100;
@@ -1011,29 +1086,40 @@ function fmtCurrent(i){
   return i>=1e-3?num(i*1e3,3)+' мА':i>=1e-6?num(i*1e6,3)+' мкА':num(i*1e9,3)+' нА';
 }
 
-const scopePlots=[['tri','sTri','iTri'],['sq','sSq','iSq'],['sin','sSin','iSin']];
+const scopePlots=[['tri','sTri','iTri'],['sq','sSq','iSq'],['sin','sSin','iSin'],['sawUp','sSawUp','iSawUp'],['sawDown','sSawDown','iSawDown']];
 let scopeCache=null;
 function renderScopes(c){
   if(!c||!graphsPanel.getClientRects().length)return;
   const f=val('sf')*1000,amp=val('sa'),offset=val('so'),periods=val('sp');
-  if(!(f>=10&&f<=250000&&amp>=0&&amp<=10000&&Math.abs(offset)<=10000&&Number.isInteger(periods)&&periods>=1&&periods<=10)){
+  const dc=f===0, wave=$('scopeWave').value;
+  const selected=scopePlots.filter(([kind],i)=>dc?kind==='sin':wave==='all'||(wave==='classic'?i<3:kind===wave));
+  for(const row of scopePlots)$(row[1]).parentElement.hidden=!selected.includes(row);
+  $('scopes').classList.toggle('single',selected.length===1);
+  $('scopes').classList.toggle('all',selected.length===5);
+  $('sinTitle').textContent=dc?'Постоянный вход':'Синусоида';
+  for(const id of ['sa','sp','scopeWave','scopeRecovery'])$(id).disabled=dc;
+  if(!((dc||f>=10&&f<=250000)&&Math.abs(offset)<=10000&&(dc||amp>=0&&amp<=10000&&Number.isInteger(periods)&&periods>=1&&periods<=10))){
     $('scopeStatus').textContent='Проверьте частоту, амплитуду, смещение и число периодов.';
     for(const [,id,info] of scopePlots){clearCanvas($(id));$(info).textContent='';$(info).title='';}
     return;
   }
-  const recovery=$('scopeRecovery').checked;
+  const recovery=!dc&&$('scopeRecovery').checked;
   const key=[f,amp,offset,periods,recovery];
-  if(!scopeCache||scopeCache.c!==c||key.some((v,i)=>scopeCache.key[i]!==v)){
-    scopeCache={c,key,data:scopePlots.map(([kind])=>simulate(kind,c,f,amp,offset,periods,recovery))};
+  if(!scopeCache||scopeCache.c!==c||key.some((v,i)=>!Object.is(scopeCache.key[i],v))){
+    scopeCache={c,key,traces:{}};
   }
   const showMinus=$('scopeNode').value==='minus';
-  scopePlots.forEach(([,id,info],i)=>drawScope($(id),scopeCache.data[i],$(info),showMinus));
-  const data=scopeCache.data;
+  const showReference=$('scopeReference').checked;
+  const data=selected.map(([kind,id,info])=>{
+    const d=scopeCache.traces[kind]??=simulate(kind,c,f,amp,offset,periods,recovery);
+    drawScope($(id),d,$(info),showMinus,showReference);
+    return d;
+  });
   const peak=id=>Math.max(...data.map(d=>d[id]));
   const minIn=Math.min(...data.map(d=>d.minN)),maxIn=peak('maxN');
   const tvs=peak('peakTvs'),rail=peak('peakRail'),diff=peak('peakDiff');
   const over=minIn<-0.5||maxIn>P.vcc+0.5||Math.max(S.B.vbAct-minIn,maxIn-S.B.vbAct)>1||Math.max(rail,diff)>0.01;
-  let label='';
+  let label=dc?'DC: вход равен заданному смещению. ':'';
   if(data.some(d=>d.incomplete))label='Расчёт прерван. ';
   else if(over)label='Абсолютные пределы входа ОУ превышены. ';
   else if(minIn<0||maxIn>P.vcc)label='IN− выходит за шины. ';
@@ -1054,7 +1140,7 @@ function renderGraphs(){
     renderScopes(S.chosen);
   }else{
     for(const canvas of canvases)clearCanvas(canvas);
-    for(const id of ['iTri','iSq','iSin','scopeStatus']){$(id).textContent='';$(id).title='';}
+    for(const id of [...scopePlots.map(row=>row[2]),'scopeStatus']){$(id).textContent='';$(id).title='';}
   }
 }
 
@@ -1133,11 +1219,14 @@ for(const id of Object.values(NOMINAL_IDS))$(id).addEventListener('input',()=>qu
 
 const projectFields=['fc','fsf','qt','fwork','vinmin','vinmax','r1','gain','vcc','hr','vout0','vbman',
   'cmin','cmax','r3min','r3max','opPart','gbw','aol','cpar','tolr','tolc','sr','tvsEnabled','tvsBr',
-  'sf','sa','so','sp','scopeNode','scopeRecovery',...Object.values(NOMINAL_IDS)];
+  'sf','sa','so','sp','scopeNode','scopeRecovery','scopeWave','scopeReference','acModel','acScale','linkQ',...Object.values(NOMINAL_IDS)];
+const addedDefaults={scopeWave:'classic',scopeReference:false,acModel:'real',acScale:'absolute',linkQ:false};
+const readProjectFields=()=>Object.fromEntries(projectFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]));
+writeManual(BOARD);
+const initialSettings=readProjectFields();
 function captureProject(){
   flushCalculation();
-  const settings=Object.fromEntries(projectFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]));
-  return {version:1,settings,slots,mode:S.nominalMode,fixed:S.fixed,slot:S.slot,
+  return {version:1,settings:readProjectFields(),slots,mode:S.nominalMode,fixed:S.fixed,slot:S.slot,
     type:S.type,gmode:S.gmode,bmode:S.bmode,selection:S.chosen?onlyNominals(S.chosen):null,
     theme:document.documentElement.dataset.theme};
 }
@@ -1155,6 +1244,7 @@ function validProject(p){
   });
 }
 function restoreProject(project){
+  if(project?.version===1&&project.settings)project={...project,settings:{...addedDefaults,...project.settings}};
   if(!validProject(project))return false;
   clearTimeout(calcTimer);
   calcTimer=null;reselectPending=false;
@@ -1193,15 +1283,58 @@ function downloadText(contents,type,filename){
 $('exportProject').addEventListener('click',()=>{
   downloadText(JSON.stringify(captureProject(),null,2),'application/json','MFB_OPA863_project.json');
 });
+$('downloadHtml').addEventListener('click',()=>{
+  const html=document.documentElement.cloneNode(true);
+  html.querySelector('#mfb-project-state')?.remove();
+  const state=document.createElement('script');
+  state.id='mfb-project-state';state.type='application/json';
+  state.textContent=JSON.stringify(captureProject()).replace(/</g,'\\u003c');
+  html.querySelector('head').append(state);
+  downloadText('<!doctype html>\n'+html.outerHTML,'text/html;charset=utf-8','MFB_OPA863_calculator.html');
+});
+$('resetProject').addEventListener('click',()=>{
+  const theme=document.documentElement.dataset.theme;
+  restoreProject({version:1,settings:initialSettings,slots,mode:'auto',fixed:null,slot:null,
+    type:'bessel',gmode:'auto',bmode:'auto',selection:null,theme});
+  $('projectStatus').textContent='Параметры сброшены.';
+});
+function readProjectFile(text){
+  if(!text.trimStart().startsWith('<'))return {project:JSON.parse(text),source:'JSON'};
+  // Содержимое template остаётся инертным, даже если HTML содержит исполняемые скрипты.
+  const template=document.createElement('template');
+  template.innerHTML=text;
+  const root=template.content;
+  const current=root.querySelector('script#mfb-project-state[type="application/json"]');
+  if(current)return {project:JSON.parse(current.textContent),source:'HTML'};
+  const old=root.querySelector('script#savedstate[type="application/json"]');
+  if(!old)throw new Error('snapshot missing');
+  const legacy=JSON.parse(old.textContent);
+  const c=legacy?.selected;
+  const fixed=c&&{R1:c.r1,R2:c.r2,R3:c.r3,C1:c.c2,C2:c.c1};
+  if(!validNominals(fixed))throw new Error('bad nominals');
+  const read=id=>root.querySelector('#'+id)?.value;
+  const kind=read('kind');
+  if(!['bessel','custom'].includes(kind))throw new Error('wrong template');
+  const shapes={sine:'sin',square:'sq',triangle:'tri','saw-up':'sawUp','saw-down':'sawDown',all:'all'};
+  const settings={...initialSettings,fc:read('fc'),qt:read('q'),linkQ:true,r1:String(Number(read('rin'))*1000),
+    gain:read('gain'),vout0:read('zero'),vbman:read('vref'),hr:read('headroom'),sr:read('sr'),
+    sf:read('freq'),sa:read('amp'),so:read('dc'),sp:'3',scopeWave:shapes[legacy.waveType]??'sin',
+    scopeReference:true,acScale:'normalized',acModel:read('model')==='ideal'?'ideal':'real',cpar:'0',tvsEnabled:false};
+  for(const [key,id] of Object.entries(NOMINAL_IDS))settings[id]=String(key[0]==='C'?Number((fixed[key]*1e12).toPrecision(12)):fixed[key]);
+  return {source:'HTML версии 2',project:{version:1,settings,slots,mode:legacy.manual?'manual':'fixed',
+    fixed,slot:null,type:kind,gmode:'man',bmode:'ref',selection:null,theme:document.documentElement.dataset.theme}};
+}
 $('importProject').addEventListener('click',()=>$('projectFile').click());
 $('projectFile').addEventListener('change',async e=>{
   const [file]=e.target.files;
   if(!file)return;
   try{
-    if(file.size>128000||!restoreProject(JSON.parse(await file.text())))throw new Error('format');
-    $('projectStatus').textContent='Проект загружен из JSON.';
+    if(file.size>512000)throw new Error('size');
+    const {project,source}=readProjectFile(await file.text());
+    if(!restoreProject(project))throw new Error('format');
+    $('projectStatus').textContent=`Проект загружен из ${source}.`;
   }catch{
-    $('projectStatus').textContent='Файл не загружен. Проверьте формат JSON проекта.';
+    $('projectStatus').textContent='Не удалось прочитать настройки проекта из JSON или HTML.';
   }finally{e.target.value='';}
 });
 
@@ -1215,8 +1348,9 @@ function showGraphs(show){
 $('graphsView').addEventListener('click',()=>showGraphs(true));
 $('resultsView').addEventListener('click',()=>showGraphs(false));
 function seg(id,key,cb){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$(id).children].forEach(x=>x.classList.toggle('on',x===b));S[key]=b.dataset.v;cb&&cb();});}
-function updVis(){const cu=S.type==='custom';$('fsf').disabled=!cu;$('qt').disabled=!cu;
-  if(!cu){$('fsf').value=PROTO[S.type].k;$('qt').value=PROTO[S.type].q;}
+function updVis(){const cu=S.type==='custom';$('fsf').disabled=!cu||$('linkQ').checked;$('qt').disabled=!cu;
+  $('linkQRow').hidden=!cu;
+  if(!cu)$('qt').value=PROTO[S.type];
   for(const [id,key] of [['typeSeg','type'],['gainSeg','gmode'],['biasSeg','bmode']]){
     for(const button of $(id).children)button.classList.toggle('on',button.dataset.v===S[key]);
   }
@@ -1247,20 +1381,23 @@ function queueCalculation(reselect=true){
 function queueScopes(){clearTimeout(scopeTimer);scopeTimer=setTimeout(()=>renderScopes(S.chosen),90);}
 $('gainRange').addEventListener('input',()=>{const g=0.02*Math.pow(1000,$('gainRange').value/1000);$('gain').value=g.toFixed(4);queueCalculation();});
 $('vbRange').addEventListener('input',()=>{$('vbman').value=($('vbRange').value/1000).toFixed(3);queueCalculation();});
-const scopeMin=Number($('sf').min),scopeRatio=Number($('sf').max)/scopeMin;
-function syncScopeRange(){const f=val('sf');if(f>0)$('sfRange').value=Math.round(Math.log(f/scopeMin)/Math.log(scopeRatio)*1000);}
+const scopeMin=0.01,scopeRatio=Number($('sf').max)/scopeMin;
+function syncScopeRange(){const f=val('sf');if(f>=0)$('sfRange').value=f===0?0:Math.round(1+Math.log(f/scopeMin)/Math.log(scopeRatio)*999);}
 $('sfRange').addEventListener('input',()=>{
-  const f=scopeMin*Math.pow(scopeRatio,$('sfRange').value/1000);
+  const position=val('sfRange');
+  const f=position===0?0:scopeMin*scopeRatio**((position-1)/999);
   $('sf').value=String(Number(f.toPrecision(5)));
   queueScopes();
 });
 const full=['fc','fsf','qt','fwork','vinmin','vinmax','r1','gain','vcc','hr','vout0','cmin','cmax','r3min','r3max','gbw','aol','cpar','tolr','tolc','sr','tvsBr'];
 full.forEach(id=>$(id).addEventListener('input',()=>{if(id==='gain')syncGainRange();queueCalculation(!['tolr','tolc','sr'].includes(id));}));
 $('tvsEnabled').addEventListener('change',()=>{updVis();computeAll();});
+$('linkQ').addEventListener('change',()=>{updVis();computeAll();});
 $('opPart').addEventListener('change',()=>computeAll(false));
 $('vbman').addEventListener('input',()=>{$('vbRange').value=Math.round(val('vbman')*1000);queueCalculation();});
 ['sf','sa','so','sp'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='sf')syncScopeRange();queueScopes();}));
-for(const id of ['scopeNode','scopeRecovery'])$(id).addEventListener('change',()=>renderScopes(S.chosen));
+for(const id of ['scopeNode','scopeRecovery','scopeWave','scopeReference'])$(id).addEventListener('change',()=>renderScopes(S.chosen));
+for(const id of ['acModel','acScale'])$(id).addEventListener('change',()=>{if(!graphsPanel.hidden)renderPlots(S.chosen);});
 function setTheme(theme){
   document.documentElement.dataset.theme=theme;
   $('themeBtn').textContent=theme==='dark'?'Светлая тема':'Тёмная тема';
@@ -1274,7 +1411,7 @@ $('csvBtn').addEventListener('click',()=>{
   const rows=[['Поз. обозначение','Номинал','Ряд / тип','Примечание'],...S.bom];
   rows.push([]);rows.push(['Параметр','Значение']);
   rows.push(['Тип',S.type==='bessel'?'Бессель':S.type==='lp005'?'Фазолинейный 0,05°':'Пользовательский']);
-  rows.push(['f−3дБ цель, Гц',P.fc]);rows.push(['f−3дБ реальная, Гц',Math.round(c.f3)]);rows.push(['f0, Гц',Math.round(c.f0)]);rows.push(['Q',c.q.toFixed(4).replace('.',',')]);
+  rows.push(['f−3дБ цель, Гц',P.fc]);rows.push(['f−3дБ реальная, Гц',Math.round(c.f3)]);rows.push(['f−3дБ с идеальным ОУ, Гц',Math.round(c.idealCut)]);rows.push(['f0, Гц',Math.round(c.f0)]);rows.push(['Q',c.q.toFixed(4).replace('.',',')]);
   rows.push(['R2/R1',S.B.G.toFixed(6).replace('.',',')]);
   rows.push(['Kу DC, В/В',S.B.kin.toFixed(6).replace('.',',')]);
   rows.push(['|Kу| на рабочей частоте, дБ',db(cabs(Hreal(P.fwork,c).H)).toFixed(3).replace('.',',')]);
@@ -1291,7 +1428,10 @@ for(const canvas of canvases)graphResize.observe(canvas);
 window.addEventListener('resize',scheduleGraphs);
 window.addEventListener('beforeprint',renderGraphs);
 window.addEventListener('afterprint',scheduleGraphs);
-writeManual(BOARD);updVis();syncGainRange();syncScopeRange();computeAll();
+showGraphs(true);
+let restored=false;
+try{restored=restoreProject(JSON.parse($('mfb-project-state')?.textContent??'null'));}catch{}
+if(!restored){updVis();syncGainRange();syncScopeRange();computeAll();}
 </script>
 </body>
 </html>
