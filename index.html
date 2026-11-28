@@ -786,11 +786,38 @@ function prep(cv){
   g.setTransform(cv.width/W,0,0,cv.height/H,0,0);
   return {g,W,H};
 }
+function axisRange(lo,hi){
+  if(!Number.isFinite(lo)||!Number.isFinite(hi))return {lo:-1,hi:1};
+  const center=lo+(hi-lo)/2;
+  if(hi-lo>1e-12*Math.max(1,Math.abs(center)))return {lo,hi};
+  const padding=Math.max(0.001,Math.abs(center)*0.01);
+  return {lo:center-padding,hi:center+padding};
+}
+function axisLabel(v,step){
+  const digits=clamp(Math.ceil(-Math.log10(step))+1,0,12);
+  return Number(v.toFixed(digits)).toString().replace('-', '−').replace('.', ',');
+}
+function drawVerticalScale(g,range,left,width,top,height,divisions){
+  const step=(range.hi-range.lo)/divisions;
+  g.strokeStyle=css('--grid');g.fillStyle=css('--muted');g.lineWidth=1;
+  for(let i=0;i<=divisions;i++){
+    const y=top+i*height/divisions;
+    g.beginPath();g.moveTo(left,y);g.lineTo(left+width,y);g.stroke();
+    const value=i===divisions?range.lo:range.hi-i*step;
+    g.fillText(axisLabel(value,step),3,y+4,left-7);
+  }
+  g.strokeStyle=css('--border');g.strokeRect(left,top,width,height);
+}
 function plotLog(cv,o){
   const frame=prep(cv);if(!frame)return;
   const {g,W,H}=frame;const m={l:52,r:12,t:22,b:30};const pw=W-m.l-m.r,ph=H-m.t-m.b;
+  let min=Infinity,max=-Infinity;
+  for(const {pts} of o.series)for(const [,value] of pts){
+    if(Number.isFinite(value)){min=Math.min(min,value);max=Math.max(max,value);}
+  }
+  const range=axisRange(min,max);
   g.font='11px system-ui,Arial';g.fillStyle=css('--text');g.fillText(o.title,m.l,14,pw-30);
-  const lx0=Math.log10(o.fmin),lx1=Math.log10(o.fmax);const X=f=>m.l+(Math.log10(f)-lx0)/(lx1-lx0)*pw;const Y=v=>m.t+(o.ymax-v)/(o.ymax-o.ymin)*ph;
+  const lx0=Math.log10(o.fmin),lx1=Math.log10(o.fmax);const X=f=>m.l+(Math.log10(f)-lx0)/(lx1-lx0)*pw;const Y=v=>m.t+(range.hi-v)/(range.hi-range.lo)*ph;
   g.strokeStyle=css('--grid');g.lineWidth=1;
   for(let d=Math.ceil(lx0);d<=lx1;d++){for(let k=1;k<10;k++){const f=k*Math.pow(10,d);if(f<o.fmin||f>o.fmax)continue;g.strokeStyle=k===1?css('--grid2'):css('--grid');g.beginPath();g.moveTo(X(f),m.t);g.lineTo(X(f),m.t+ph);g.stroke();}
     const f=Math.pow(10,d);
@@ -798,18 +825,21 @@ function plotLog(cv,o){
     const halfWidth=g.measureText(label).width/2;
     g.fillStyle=css('--muted');g.fillText(label,Math.min(W-2*halfWidth,X(f)-halfWidth),H-16);
   }
-  const step=o.ystep;
-  const labelEvery=Math.max(1,Math.ceil(13*(o.ymax-o.ymin)/(ph*step)));
-  for(let tick=Math.ceil(o.ymin/step);tick*step<=o.ymax+1e-9;tick++){
-    const v=tick*step;
-    g.strokeStyle=css('--grid');g.beginPath();g.moveTo(m.l,Y(v));g.lineTo(m.l+pw,Y(v));g.stroke();
-    if(tick%labelEvery===0){g.fillStyle=css('--muted');g.fillText((+v.toFixed(3)).toString().replace('.',','),6,Y(v)+4);}
-  }
+  drawVerticalScale(g,range,m.l,pw,m.t,ph,clamp(Math.floor(ph/15),1,6));
   g.fillStyle=css('--muted');g.textAlign='right';g.fillText(o.unit,m.l+pw,14);g.fillText('Частота, Гц',m.l+pw,H-2);g.textAlign='left';
-  for(const mk of o.marks||[]){g.strokeStyle=css('--ch1');g.setLineDash([3,3]);g.beginPath();g.moveTo(X(mk),m.t);g.lineTo(X(mk),m.t+ph);g.stroke();g.setLineDash([]);}
+  for(const mk of o.marks||[]){if(mk<o.fmin||mk>o.fmax)continue;g.strokeStyle=css('--ch1');g.setLineDash([3,3]);g.beginPath();g.moveTo(X(mk),m.t);g.lineTo(X(mk),m.t+ph);g.stroke();g.setLineDash([]);}
   g.save();g.beginPath();g.rect(m.l,m.t,pw,ph);g.clip();
-  for(const s of o.series){g.strokeStyle=s.color;g.lineWidth=s.w||1.8;g.setLineDash(s.dash||[]);g.beginPath();s.pts.forEach(([f,v],i)=>{const x=X(f),y=Y(Math.max(o.ymin-1000,Math.min(o.ymax+1000,v)));i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();}
-  g.restore();g.setLineDash([]);g.strokeStyle=css('--border');g.strokeRect(m.l,m.t,pw,ph);
+  for(const s of o.series){
+    g.strokeStyle=s.color;g.lineWidth=1.8;g.setLineDash(s.dash||[]);g.beginPath();
+    let connected=false;
+    for(const [f,v] of s.pts){
+      if(!Number.isFinite(v)){connected=false;continue;}
+      if(connected)g.lineTo(X(f),Y(v));else g.moveTo(X(f),Y(v));
+      connected=true;
+    }
+    g.stroke();
+  }
+  g.restore();
 }
 function responseSeries(fs,response,color,normalization=1,dash=[]){
   const mag=[],phase=[],delay=[];
@@ -842,20 +872,11 @@ function renderPlots(c){
   if(useIdeal)traces.push(responseSeries(fs,f=>cs(-1,Hideal(f,c)),css('--ch4'),relative?idealDC:1,[2,4]));
   if(useReal)traces.push(responseSeries(fs,f=>cs(-1,Hreal(f,c).H),css('--ch2'),relative?c.H0:1));
   const marks=[P.fwork,P.fc].filter(f=>f>0);
-  const dcDb=relative?0:db(targetGain);
-  const all=f=>traces.flatMap(t=>t[f].pts.map(p=>p[1]));
-  const magMin=6*Math.floor(dcDb/6)-60;
-  const magMax=6*Math.ceil((Math.max(dcDb,...all('mag'))+2)/6);
-  plotLog($('cMag'),{title:relative?'АЧХ относительно DC':'АЧХ |Vвых/Vвх|',unit:'дБ',fmin,fmax,ymin:magMin,ymax:magMax,ystep:6,marks,series:traces.map(t=>t.mag)});
-  const delayValues=all('delay');
-  const delayMax=Math.max(1,...delayValues);
-  const delayStep=10**Math.floor(Math.log10(delayMax/4));
-  const delayMin=Math.floor(Math.min(0,...delayValues)/delayStep)*delayStep;
-  const delayTop=Math.ceil(delayMax*1.1/delayStep)*delayStep;
-  plotLog($('cGd'),{title:'Групповая задержка',unit:'нс',fmin,fmax,ymin:delayMin,ymax:delayTop,ystep:(delayTop-delayMin)/5,marks,series:traces.map(t=>t.delay)});
-  plotLog($('cPh'),{title:'ФЧХ (без учёта инверсии)',unit:'град',fmin,fmax,ymin:-270,ymax:0,ystep:45,marks,series:traces.map(t=>t.phase)});
+  plotLog($('cMag'),{title:relative?'АЧХ относительно DC':'АЧХ |Vвых/Vвх|',unit:'дБ',fmin,fmax,marks,series:traces.map(t=>t.mag)});
+  plotLog($('cGd'),{title:'Групповая задержка',unit:'нс',fmin,fmax,marks,series:traces.map(t=>t.delay)});
+  plotLog($('cPh'),{title:'ФЧХ (без учёта инверсии)',unit:'град',fmin,fmax,marks,series:traces.map(t=>t.phase)});
   const lp=fs.map(f=>[f,db(cabs(loopT(f,c)))]);
-  plotLog($('cLoop'),{title:'Петлевое усиление OPAx863',unit:'дБ',fmin,fmax,ymin:-20,ymax:140,ystep:20,marks,series:[{pts:lp,color:css('--ch4')}]});
+  plotLog($('cLoop'),{title:'Петлевое усиление OPAx863',unit:'дБ',fmin,fmax,marks,series:[{pts:lp,color:css('--ch4')}]});
 }
 
 // ---------- временная модель ----------
@@ -1021,37 +1042,39 @@ function drawScope(cv,d,info,showMinus,showReference){
   const {g,W,H}=frame;
   const m={l:44,r:8,t:7,b:19},gap=13;
   const pw=W-m.l-m.r,ph=(H-m.t-m.b-gap)/2;
-  const inputExtent=Math.max(0.001,...d.samples.map(({vin})=>Math.abs(vin)));
+  let minIn=Infinity,maxIn=-Infinity;
+  for(const {vin} of d.samples){minIn=Math.min(minIn,vin);maxIn=Math.max(maxIn,vin);}
   const limits=showMinus?[0,P.vcc]:[P.vol,P.voh];
-  const nLo=Math.min(0,d.minN),nHi=Math.max(P.vcc,d.maxN);
+  const reference=vin=>S.B.vout0+S.B.kin*vin;
+  const withReference=showReference&&!showMinus;
+  const low=showMinus?d.minN:d.minOut,high=showMinus?d.maxN:d.maxOut;
+  const outputRange=withReference
+    ? axisRange(Math.min(low,reference(minIn),reference(maxIn)),Math.max(high,reference(minIn),reference(maxIn)))
+    : axisRange(low,high);
   const panes=[
-    {y:m.t,lo:-inputExtent,hi:inputExtent,label:'CH1 · Vвх',key:'vin',color:css('--ch1')},
-    {y:m.t+ph+gap,lo:showMinus?nLo:0,hi:showMinus?nHi:P.vcc,
+    {y:m.t,...axisRange(minIn,maxIn),label:'CH1 · Vвх',key:'vin',color:css('--ch1')},
+    {y:m.t+ph+gap,...outputRange,
       label:showMinus?'CH2 · IN−':'CH2 · Vвых',key:showMinus?'vn':'vo',color:css('--ch2')}
   ];
   const X=t=>m.l+t/d.T*pw;
+  const divisions=ph>=52?4:ph>=27?2:1;
   g.font='11px system-ui,Arial';
   panes.forEach((p,k)=>{
     const Y=v=>p.y+(p.hi-v)/(p.hi-p.lo)*ph;
     g.strokeStyle=css('--grid');g.lineWidth=1;
     for(let i=0;i<=10;i++){g.beginPath();g.moveTo(m.l+i*pw/10,p.y);g.lineTo(m.l+i*pw/10,p.y+ph);g.stroke();}
-    const divisions=ph>=52?4:2;
-    for(let i=0;i<=divisions;i++){
-      const y=p.y+i*ph/divisions;
-      g.beginPath();g.moveTo(m.l,y);g.lineTo(m.l+pw,y);g.stroke();
-      g.fillStyle=css('--muted');g.fillText(fx(p.hi-(p.hi-p.lo)*i/divisions,Math.abs(p.hi)>=10?0:2),3,y+4);
-    }
+    drawVerticalScale(g,p,m.l,pw,p.y,ph,divisions);
     g.save();g.beginPath();g.rect(m.l,p.y,pw,ph);g.clip();
     if(k||d.recovery){
       g.strokeStyle=css('--bad');g.setLineDash([4,4]);
-      if(k)for(const v of limits){g.beginPath();g.moveTo(m.l,Y(v));g.lineTo(m.l+pw,Y(v));g.stroke();}
+      if(k)for(const v of limits){if(v<p.lo||v>p.hi)continue;g.beginPath();g.moveTo(m.l,Y(v));g.lineTo(m.l+pw,Y(v));g.stroke();}
       if(d.recovery){g.beginPath();g.moveTo(X(d.until),p.y);g.lineTo(X(d.until),p.y+ph);g.stroke();}
       g.setLineDash([]);
     }
-    if(k&&showReference&&!showMinus){
+    if(k&&withReference){
       g.strokeStyle=css('--ch3');g.setLineDash([4,4]);g.beginPath();
       d.samples.forEach(({t,vin},i)=>{
-        const x=X(t), y=Y(S.B.vout0+S.B.kin*vin);
+        const x=X(t), y=Y(reference(vin));
         if(i)g.lineTo(x,y);else g.moveTo(x,y);
       });
       g.stroke();g.setLineDash([]);
@@ -1059,13 +1082,13 @@ function drawScope(cv,d,info,showMinus,showReference){
     g.strokeStyle=p.color;g.lineWidth=1.7;g.beginPath();
     d.samples.forEach((s,i)=>{if(i)g.lineTo(X(s.t),Y(s[p.key]));else g.moveTo(X(s.t),Y(s[p.key]));});
     g.stroke();g.restore();
-    g.strokeStyle=css('--border');g.strokeRect(m.l,p.y,pw,ph);
     g.fillStyle=css('--surface');g.globalAlpha=.85;g.fillRect(m.l+1,p.y+1,g.measureText(p.label).width+6,14);g.globalAlpha=1;
     g.fillStyle=p.color;g.fillText(p.label,m.l+3,p.y+11);
   });
   const tdiv=d.T/10;
   g.fillStyle=css('--muted');
-  g.fillText(`${d.dc?'0 Гц':fmtTime(tdiv)+'/дел'} · ${num((panes[0].hi-panes[0].lo)/(ph>=52?4:2),3)} / ${num((panes[1].hi-panes[1].lo)/(ph>=52?4:2),3)} В/дел`,m.l,H-4,pw);
+  const voltsPerDivision=panes.map(({lo,hi})=>Number(((hi-lo)/divisions).toPrecision(3)).toString().replace('.',','));
+  g.fillText(`${d.dc?'0 Гц':fmtTime(tdiv)+'/дел'} · ${voltsPerDivision.join(' / ')} В/дел`,m.l,H-4,pw);
   const summary=`IN− ${fx(d.minN,3)}…${fx(d.maxN,3)} В · Vвых ${fx(d.minOut,3)}…${fx(d.maxOut,3)} В`;
   const currents=`TVS ${fmtCurrent(d.peakTvs)} · ОУ: шины ${fmtCurrent(d.peakRail)}, диф. ${fmtCurrent(d.peakDiff)}`;
   const saturation=d.saturation/d.T*100;
